@@ -8,3 +8,6 @@ public record TimedEvent(
     ZonedDateTime StartTime,
     ZonedDateTime EndTime
 )
+{
+    public Instant StartInstant => StartTime.ToInstant();
+}
