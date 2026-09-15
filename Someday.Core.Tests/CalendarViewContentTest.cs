@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NodaTime;
+using Someday.Core.EventTypes;
 
 namespace Someday.Core.Tests;
 
@@ -56,56 +57,56 @@ public class CalendarViewContentTest
     ];
 
     [Fact]
-    public void EventsForWeek_GregorianOnly_GregorianEasternView()
+    public void TimedEventsForWeek_GregorianOnly_GregorianEasternView()
     {
         Assert.Equal(
             // Event 3 is outside the week in Eastern Time, Event 4 is outside the week in all timezones
             ["Event 1", "Event 2"],
-            CalendarViewContent.EventsForWeek(new EventCollection(_eventsInGregorianCalendar),
+            CalendarViewContent.TimedEventsForWeek(new EventCollection(_eventsInGregorianCalendar),
                 new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void EventsForWeek_GregorianOnly_GregorianPacificView()
+    public void TimedEventsForWeek_GregorianOnly_GregorianPacificView()
     {
         Assert.Equal(
             ["Event 1", "Event 2", "Event 3"],
-            CalendarViewContent.EventsForWeek(new EventCollection(_eventsInGregorianCalendar),
+            CalendarViewContent.TimedEventsForWeek(new EventCollection(_eventsInGregorianCalendar),
                     new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), PacificTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void EventsForWeek_GregorianAndHebrew_GregorianEasternView()
+    public void TimedEventsForWeek_GregorianAndHebrew_GregorianEasternView()
     {
         Assert.Equal(
             ["Event 1", "Event 5", "Event 2", "Event 6"],
-            CalendarViewContent.EventsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
+            CalendarViewContent.TimedEventsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
                     new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void EventsForWeek_GregorianOnly_HebrewEasternView()
+    public void TimedEventsForWeek_GregorianOnly_HebrewEasternView()
     {
         Assert.Equal(
             ["Event 1", "Event 2"],  // Event 3 is outside the week
-            CalendarViewContent.EventsForWeek(new EventCollection(_eventsInGregorianCalendar),
+            CalendarViewContent.TimedEventsForWeek(new EventCollection(_eventsInGregorianCalendar),
                     new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void EventsForWeek_GregorianAndHebrew_HebrewEasternView()
+    public void TimedEventsForWeek_GregorianAndHebrew_HebrewEasternView()
     {
         Assert.Equal(
             ["Event 1", "Event 5", "Event 2", "Event 6"],
-            CalendarViewContent.EventsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
+            CalendarViewContent.TimedEventsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
                     new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
                 .Select(evt => evt.Name).ToList()
         );

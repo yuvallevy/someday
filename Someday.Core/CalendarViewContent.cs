@@ -1,4 +1,5 @@
 using NodaTime;
+using Someday.Core.EventTypes;
 
 namespace Someday.Core;
 
@@ -19,10 +20,11 @@ public static class CalendarViewContent
      * 1 Rabi' al-Thani, 1448 AH, 7:00 am Pacific Daylight Time = 2026-09-14T14:00:00Z - comes third.
      * </remarks>
      */
-    public static IReadOnlyList<TimedEvent> EventsForWeek(EventCollection events, LocalDate startDate, DateTimeZone zone)
+    public static IReadOnlyList<TimedEvent> TimedEventsForWeek(EventCollection events, LocalDate startDate, DateTimeZone zone)
     {
         var endDate = startDate.PlusDays(DaysInWeek - 1);
         return events
+            .OfType<TimedEvent>()
             .Where(evt => ShowEventInSpan(evt, startDate, endDate, zone))
             .OrderBy(evt => evt.StartInstant)
             .ToList();
@@ -34,15 +36,24 @@ public static class CalendarViewContent
      * `startDate` and `endDate` are both inclusive and must be in the same calendar system.
      * </summary>
      */
-    private static bool ShowEventInSpan(TimedEvent evt, LocalDate startDate, LocalDate endDate, DateTimeZone zone)
+    private static bool ShowEventInSpan(IEvent evt, LocalDate startDate, LocalDate endDate, DateTimeZone zone)
     {
         if (startDate.Calendar != endDate.Calendar)
             throw new ArgumentException("Start and end dates must be in the same calendar system.");
 
         var displayCalendar = startDate.Calendar;
 
-        var eventStartDateAsDisplayed = evt.StartTime.WithZone(zone).WithCalendar(displayCalendar).Date;
-        var eventEndDateAsDisplayed = evt.EndTime.WithZone(zone).WithCalendar(displayCalendar).Date;
+        LocalDate eventStartDateAsDisplayed;
+        LocalDate eventEndDateAsDisplayed;
+        if (evt is TimedEvent timedEvent)
+        {
+            eventStartDateAsDisplayed = timedEvent.StartTime.WithZone(zone).WithCalendar(displayCalendar).Date;
+            eventEndDateAsDisplayed = timedEvent.EndTime.WithZone(zone).WithCalendar(displayCalendar).Date;
+        }
+        else
+        {
+            throw new ArgumentException("Unknown event type.");
+        }
 
         // If the event starts OR ends within the span, show it.
         return eventStartDateAsDisplayed >= startDate && eventStartDateAsDisplayed <= endDate

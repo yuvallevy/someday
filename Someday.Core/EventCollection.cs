@@ -1,10 +1,11 @@
 using System.Collections;
+using Someday.Core.EventTypes;
 
 namespace Someday.Core;
 
-public class EventCollection(IEnumerable<TimedEvent> events) : IEnumerable<TimedEvent>
+public class EventCollection(IEnumerable<IEvent> events) : IEnumerable<IEvent>
 {
-    public IEnumerator<TimedEvent> GetEnumerator() => events.GetEnumerator();
+    public IEnumerator<IEvent> GetEnumerator() => events.GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
