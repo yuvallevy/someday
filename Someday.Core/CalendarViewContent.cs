@@ -28,6 +28,15 @@ public static class CalendarViewContent
             .ToList();
     }
 
+    public static IReadOnlyList<AllDayEvent> AllDayEventsForWeek(EventCollection events, LocalDate startDate, DateTimeZone zone)
+    {
+        var endDate = startDate.PlusDays(DaysInWeek - 1);
+        return events
+            .OfType<AllDayEvent>()
+            .Where(evt => ShowEventInSpan(evt, startDate, endDate, zone))
+            .OrderBy(evt => evt.StartInstant)
+            .ToList();
+    }
 
     /// <summary>
     /// Returns true if the given event is visible in the given time span.
@@ -46,6 +55,11 @@ public static class CalendarViewContent
         {
             eventStartDateAsDisplayed = timedEvent.StartTime.WithZone(zone).WithCalendar(displayCalendar).Date;
             eventEndDateAsDisplayed = timedEvent.EndTime.WithZone(zone).WithCalendar(displayCalendar).Date;
+        }
+        else if (evt is AllDayEvent allDayEvent)
+        {
+            eventStartDateAsDisplayed = allDayEvent.StartDate.WithCalendar(displayCalendar);
+            eventEndDateAsDisplayed = allDayEvent.EndDate.WithCalendar(displayCalendar);
         }
         else
         {
