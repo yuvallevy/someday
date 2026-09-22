@@ -49,14 +49,14 @@ public static class CalendarViewContent
         if (startDateInView == endDateInView)
         {
             // Simple case - event spans a range of times within a single day; only one day span item is needed.
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startTimeInView, endTimeInView);
+            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, startTimeInView, endTimeInView);
         }
         else if (startDateInView.PlusDays(1) == endDateInView)
         {
             // Event spans a range of times that crosses midnight in the current view.
             // Two day span items are needed: one for the first day, and one for the second day.
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startTimeInView, LocalTime.MaxValue);
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, LocalTime.MinValue, endTimeInView);
+            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, startTimeInView, LocalTime.MaxValue);
+            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, endDateInView, LocalTime.MinValue, endTimeInView);
         }
         else
         {
