@@ -17,8 +17,8 @@ public sealed class DaySpanView : Panel
     private readonly Collection<DayTitle> _dayTitles =
         [.. Enumerable.Range(0, 7).Select(i => new DayTitle())];
 
-    public required EventCollection Events { get; set; }
-    public required LocalDate StartDate
+    public EventCollection Events { get; set; }
+    public LocalDate StartDate
     {
         get;
         set
