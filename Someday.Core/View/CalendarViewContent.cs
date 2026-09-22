@@ -75,14 +75,14 @@ public static class CalendarViewContent
 
     /// <summary>
     /// Returns true if the given event is visible in the given time span.
-    /// `startDate` and `endDate` are both inclusive and must be in the same calendar system.
+    /// `startDateInclusive` and `endDateInclusive` must be in the same calendar system.
     /// </summary>
-    private static bool ShowEventInSpan(IEvent evt, LocalDate startDate, LocalDate endDate, DateTimeZone zone)
+    private static bool ShowEventInSpan(IEvent evt, LocalDate startDateInclusive, LocalDate endDateInclusive, DateTimeZone zone)
     {
-        if (startDate.Calendar != endDate.Calendar)
+        if (startDateInclusive.Calendar != endDateInclusive.Calendar)
             throw new ArgumentException("Start and end dates must be in the same calendar system.");
 
-        var displayCalendar = startDate.Calendar;
+        var displayCalendar = startDateInclusive.Calendar;
 
         LocalDate eventStartDateAsDisplayed;
         LocalDate eventEndDateAsDisplayed;
@@ -102,7 +102,7 @@ public static class CalendarViewContent
         }
 
         // If the event starts OR ends within the span, show it.
-        return eventStartDateAsDisplayed >= startDate && eventStartDateAsDisplayed <= endDate
-            || eventEndDateAsDisplayed >= startDate && eventEndDateAsDisplayed <= endDate;
+        return eventStartDateAsDisplayed >= startDateInclusive && eventStartDateAsDisplayed <= endDateInclusive
+            || eventEndDateAsDisplayed >= startDateInclusive && eventEndDateAsDisplayed <= endDateInclusive;
     }
 }
