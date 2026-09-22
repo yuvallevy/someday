@@ -26,6 +26,13 @@ public static class CalendarViewContent
             .Where(evt => ShowEventInSpan(evt, startDate, endDate, zone))
             .OrderBy(evt => evt.StartInstant)
             .SelectMany(evt => ToDaySpanItems(evt, zone, startDate.Calendar))
+            // Events can begin before the day span or end after it,
+            // so we should filter out any items that do not fall within the current week.
+            .Where(item =>
+                // Anything that's not a TimedDaySpanItem is already within the current week, so we can just count it.
+                item is not TimedDaySpanItem timedDaySpanItem ||
+                // TimedDaySpanItems can fall outside the current week if they cross midnight, so they require extra logic.
+                timedDaySpanItem.Date >= startDate && timedDaySpanItem.Date <= endDate)
             .ToList();
     }
 
@@ -60,7 +67,7 @@ public static class CalendarViewContent
         }
         else
         {
-            // Event spans more than two days. We'll show this event on the top, where all-day events are, so it doesn't
+            // Event spans more than two days. We'll show this event at the top, where all-day events are, so it doesn't
             // take up so much space (similar to how Google Calendar handles all multi-day events).
             yield return new AllDayDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, endDateInView);
         }
