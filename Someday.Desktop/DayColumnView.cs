@@ -11,6 +11,7 @@ internal sealed class DayColumnView : PixelLayout
         // Pin the base width. This will be scaled to fit the available space by TableLayout.
         // If this is not done, this control and its child controls will influence each other's widths in a feedback loop.
         Width = DaySpanViewHelpers.DayColumnBaseWidth;
+        Height = DaySpanViewHelpers.DayColumnHeight;
     }
 
     public LocalDate Date { get; set; }

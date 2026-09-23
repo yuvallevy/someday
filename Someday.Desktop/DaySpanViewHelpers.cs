@@ -12,6 +12,14 @@ internal static class DaySpanViewHelpers
 
     private const int MinutesInHour = 60;
 
+    // For the visual representation of the day, we're always going to assume 24 hours per day, ignoring potential DST
+    // shenaniganry. In a week view there's only ever going to be one non-24-hour day, so this is a reasonable sacrifice
+    // to make if we want to keep the table layout perfectly rectangular.
+    // TODO: Taking DST into account might actually be useful for single-day view. Consider revising.
+    private const int HoursInDay = 24;
+    
+    public const int DayColumnHeight = DaySpanItemHourHeight * HoursInDay;
+
     public static int TimeSpanYPosition(LocalTime startTime)
     {
         var minutesFromMidnight = startTime.Hour * MinutesInHour + startTime.Minute;

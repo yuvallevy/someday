@@ -91,13 +91,21 @@ public sealed class DaySpanView : Panel
             [.. _dayColumns.Select(dayColumn => new TableCell(dayColumn, scaleWidth: true))]
         );
         eventsRow.Spacing = new Size(0, 0);
+        
+        var eventsRowScrollable = new Scrollable
+        {
+            Content = eventsRow,
+            Border = BorderType.None,
+            ExpandContentWidth = true,
+            ExpandContentHeight = false
+        };
 
         var mainLayout = new TableLayout
         {
             Rows =
             {
                 headerRow,
-                eventsRow
+                eventsRowScrollable
             }
         };
 
