@@ -20,6 +20,7 @@ public static class Program
                     new ZonedDateTime(new LocalDateTime(2026, 9, 14, 7, 0, 0, 0, CalendarSystem.Gregorian), DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4))
                 )
             }),
+            TimeZone = DateTimeZoneProviders.Tzdb["America/Los_Angeles"],
             StartDate = new LocalDate(2026, 9, 13, CalendarSystem.Gregorian)
         };
 

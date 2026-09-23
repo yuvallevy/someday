@@ -20,8 +20,6 @@ public sealed class DaySpanView : Panel
     private readonly Collection<DayColumnView> _dayColumns =
         [.. Enumerable.Range(0, 7).Select(_ => new DayColumnView())];
 
-    public readonly DateTimeZone TimeZone = DateTimeZoneProviders.Tzdb["America/New_York"];
-
     public EventCollection? Events
     {
         get;
@@ -30,6 +28,16 @@ public sealed class DaySpanView : Panel
             field = value;
             if (value is null) return;
             UpdateDayColumnsWithEvents(value);
+        }
+    }
+
+    public DateTimeZone TimeZone
+    {
+        get;
+        set
+        {
+            field = value;
+            if (Events is not null) UpdateDayColumnsWithEvents(Events);
         }
     }
 

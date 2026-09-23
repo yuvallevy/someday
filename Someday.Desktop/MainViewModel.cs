@@ -17,6 +17,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
     
+    public required DateTimeZone TimeZone
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    }
+    
     public LocalDate StartDate
     {
         get;
