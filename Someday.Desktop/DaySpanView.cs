@@ -14,8 +14,8 @@ namespace Someday.Desktop;
 /// </summary>
 public sealed class DaySpanView : Panel
 {
-    private readonly Collection<DayTitle> _dayTitles =
-        [.. Enumerable.Range(0, 7).Select(_ => new DayTitle())];
+    private readonly Collection<DayTitleView> _dayTitles =
+        [.. Enumerable.Range(0, 7).Select(_ => new DayTitleView())];
 
     private readonly Collection<DayColumnView> _dayColumns =
         [.. Enumerable.Range(0, 7).Select(_ => new DayColumnView())];
@@ -92,131 +92,5 @@ public sealed class DaySpanView : Panel
         };
 
         Content = mainLayout;
-    }
-}
-
-internal static class DaySpanViewHelpers
-{
-    // Base width - arbitrary number, will be scaled to fit the available space by TableLayout
-    public const int DayColumnBaseWidth = 48;
-
-    // One hour will take up this much vertical space in the day span view
-    private const int DaySpanItemHourHeight = 60;
-
-    private const int MinutesInHour = 60;
-
-    public static int TimeSpanYPosition(LocalTime startTime)
-    {
-        var minutesFromMidnight = startTime.Hour * MinutesInHour + startTime.Minute;
-        return (int)(minutesFromMidnight * DaySpanItemHourHeight / (double)MinutesInHour);
-    }
-
-    public static int TimeSpanHeight(LocalTime startTime, LocalTime endTime)
-    {
-        var duration = Period.Between(startTime, endTime, PeriodUnits.Hours | PeriodUnits.Minutes);
-        var durationInMinutes = duration.Hours * MinutesInHour + duration.Minutes;
-        return (int)(durationInMinutes * DaySpanItemHourHeight / (double)MinutesInHour);
-    }
-}
-
-internal sealed class DayColumnView : PixelLayout
-{
-    public DayColumnView()
-    {
-        // Pin the base width. This will be scaled to fit the available space by TableLayout.
-        // If this is not done, this control and its child controls will influence each other's widths in a feedback loop.
-        Width = DaySpanViewHelpers.DayColumnBaseWidth;
-    }
-
-    public LocalDate Date { get; set; }
-
-    public IEnumerable<TimedDaySpanItem> Items
-    {
-        get;
-        set
-        {
-            field = value;
-            RemoveAll();
-            foreach (var item in value)
-            {
-                var itemView = new DaySpanItemView
-                {
-                    Item = item,
-                    Width = Width,
-                    Height = DaySpanViewHelpers.TimeSpanHeight(item.StartTime, item.EndTime)
-                };
-                Add(itemView, 0, DaySpanViewHelpers.TimeSpanYPosition(item.StartTime));
-            }
-        }
-    } = [];
-
-    protected override void OnSizeChanged(EventArgs e)
-    {
-        base.OnSizeChanged(e);
-        foreach (var itemView in Controls.OfType<DaySpanItemView>())
-        {
-            // `Width` on the right side here is not the pinned base value, but the actual width of the control.
-            itemView.Width = Width;
-        }
-    }
-}
-
-internal sealed class DaySpanItemView : Drawable
-{
-    public required TimedDaySpanItem Item
-    {
-        get;
-        set
-        {
-            field = value;
-            Invalidate();
-        }
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        var graphics = e.Graphics;
-        graphics.FillRectangle(Brushes.Green, new RectangleF(0, 0, Width, Height));
-        graphics.DrawText(SystemFonts.Default(), Brushes.White, new PointF(4, 4), Item.Name);
-    }
-}
-
-internal sealed class DayTitle : StackLayout
-{
-    private readonly Label _weekdayLabel = new()
-    {
-        TextAlignment = TextAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-
-    private readonly Label _dayLabel = new()
-    {
-        TextAlignment = TextAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-
-    public LocalDate Date
-    {
-        get;
-        set
-        {
-            field = value;
-            _weekdayLabel.Text = value.DayOfWeek.ToString();
-            _dayLabel.Text = value.Day.ToString();
-        }
-    }
-
-    public DayTitle()
-    {
-        Orientation = Orientation.Vertical;
-        Spacing = 4;
-        HorizontalContentAlignment = HorizontalAlignment.Center;
-        VerticalContentAlignment = VerticalAlignment.Center;
-
-        Width = DaySpanViewHelpers.DayColumnBaseWidth;
-
-        Items.Add(_weekdayLabel);
-        Items.Add(_dayLabel);
     }
 }
