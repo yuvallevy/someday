@@ -26,18 +26,17 @@ public sealed class DaySpanView : Panel
         set
         {
             field = value;
-            if (value is null) return;
-            UpdateDayColumnsWithEvents(value);
+            UpdateDayColumnsWithEvents();
         }
     }
 
-    public DateTimeZone TimeZone
+    public DateTimeZone? TimeZone
     {
         get;
         set
         {
             field = value;
-            if (Events is not null) UpdateDayColumnsWithEvents(Events);
+            UpdateDayColumnsWithEvents();
         }
     }
 
@@ -53,17 +52,20 @@ public sealed class DaySpanView : Panel
                 _dayTitles[i].Date = date;
                 _dayColumns[i].Date = date;
             }
-            if (Events is not null) UpdateDayColumnsWithEvents(Events);
+            UpdateDayColumnsWithEvents();
         }
     }
 
-    private void UpdateDayColumnsWithEvents(EventCollection events)
+    private void UpdateDayColumnsWithEvents()
     {
+        // If this method is called before all essential properties are set, return immediately without doing anything
+        if (Events is not { } events || TimeZone is not { } timeZone) return;
+
         foreach (var dayColumn in _dayColumns)
         {
             dayColumn.Items = [];
         }
-        var filteredEvents = TimedDaySpanItemsForWeek(events, StartDate, TimeZone);
+        var filteredEvents = TimedDaySpanItemsForWeek(events, StartDate, timeZone);
         var timedItemsGroupedByDate = filteredEvents
             .OfType<TimedDaySpanItem>()
             .GroupBy(item => item.Date);
