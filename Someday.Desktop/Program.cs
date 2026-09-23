@@ -18,6 +18,12 @@ public static class Program
                     "This is a sample event.",
                     new ZonedDateTime(new LocalDateTime(2026, 9, 14, 6, 0, 0, 0, CalendarSystem.Gregorian), DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4)),
                     new ZonedDateTime(new LocalDateTime(2026, 9, 14, 7, 0, 0, 0, CalendarSystem.Gregorian), DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4))
+                ),
+                new TimedEvent(
+                    "Sample event with longer name",
+                    "This is a sample event.",
+                    new ZonedDateTime(new LocalDateTime(2026, 9, 15, 7, 15, 0, 0, CalendarSystem.Gregorian), DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4)),
+                    new ZonedDateTime(new LocalDateTime(2026, 9, 15, 8, 45, 0, 0, CalendarSystem.Gregorian), DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4))
                 )
             }),
             TimeZone = DateTimeZoneProviders.Tzdb["America/Los_Angeles"],
