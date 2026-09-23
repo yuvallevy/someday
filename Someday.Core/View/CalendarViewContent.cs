@@ -5,12 +5,8 @@ namespace Someday.Core.View;
 
 public static class CalendarViewContent
 {
-    // All calendar systems supported by NodaTime have 7-day weeks, so this is an assumption we can make.
-    // We will not make an assumption on what the first day of the week is since that is culture-specific.
-    private const int DaysInWeek = 7;
-
     /// <summary>
-    /// Returns a list of day span items that are visible in the week starting on the given date, in the given time zone.
+    /// Returns a list of day span items that are visible between the given start and end dates, in the given time zone.
     /// </summary>
     /// <remarks>
     /// The returned list is sorted by start instant, accounting for both time zone and calendar system:
@@ -18,32 +14,36 @@ public static class CalendarViewContent
     /// 3 Tishri, 5787 AM, 10:00 am Atlantic Daylight Time       = 2026-09-14T13:00:00Z - comes second;
     /// 1 Rabi' al-Thani, 1448 AH, 7:00 am Pacific Daylight Time = 2026-09-14T14:00:00Z - comes third.
     /// </remarks>
-    public static IReadOnlyList<IDaySpanItem> TimedDaySpanItemsForWeek(EventCollection events, LocalDate startDate, DateTimeZone zone)
+    public static IReadOnlyList<IDaySpanItem> TimedDaySpanItems(EventCollection events,
+        LocalDate startDateInclusive,
+        LocalDate endDateInclusive,
+        DateTimeZone zone)
     {
-        var endDate = startDate.PlusDays(DaysInWeek - 1);
         return events
             .OfType<TimedEvent>()
-            .Where(evt => ShowEventInSpan(evt, startDate, endDate, zone))
+            .Where(evt => ShowEventInSpan(evt, startDateInclusive, endDateInclusive, zone))
             .OrderBy(evt => evt.StartInstant)
-            .SelectMany(evt => ToDaySpanItems(evt, zone, startDate.Calendar))
+            .SelectMany(evt => ToDaySpanItems(evt, zone, startDateInclusive.Calendar))
             // Events can begin before the day span or end after it,
             // so we should filter out any items that do not fall within the current week.
             .Where(item =>
-                // Anything that's not a TimedDaySpanItem is already within the current week, so we can just count it.
+                // Anything that's not a TimedDaySpanItem is already within the current span, so we can just count it.
                 item is not TimedDaySpanItem timedDaySpanItem ||
-                // TimedDaySpanItems can fall outside the current week if they cross midnight, so they require extra logic.
-                timedDaySpanItem.Date >= startDate && timedDaySpanItem.Date <= endDate)
+                // TimedDaySpanItems can fall outside the current span if they cross midnight, so they require extra logic.
+                timedDaySpanItem.Date >= startDateInclusive && timedDaySpanItem.Date <= endDateInclusive)
             .ToList();
     }
 
-    public static IReadOnlyList<AllDayDaySpanItem> AllDayDaySpanItemsForWeek(EventCollection events, LocalDate startDate, DateTimeZone zone)
+    public static IReadOnlyList<AllDayDaySpanItem> AllDayDaySpanItems(EventCollection events,
+        LocalDate startDateInclusive,
+        LocalDate endDateInclusive,
+        DateTimeZone zone)
     {
-        var endDate = startDate.PlusDays(DaysInWeek - 1);
         return events
             .OfType<AllDayEvent>()
-            .Where(evt => ShowEventInSpan(evt, startDate, endDate, zone))
+            .Where(evt => ShowEventInSpan(evt, startDateInclusive, endDateInclusive, zone))
             .OrderBy(evt => evt.StartInstant)
-            .Select(evt => ToDaySpanItem(evt, zone, startDate.Calendar))
+            .Select(evt => ToDaySpanItem(evt, startDateInclusive.Calendar))
             .ToList();
     }
 
@@ -73,7 +73,7 @@ public static class CalendarViewContent
         }
     }
     
-    private static AllDayDaySpanItem ToDaySpanItem(AllDayEvent allDayEvent, DateTimeZone zone, CalendarSystem calendar)
+    private static AllDayDaySpanItem ToDaySpanItem(AllDayEvent allDayEvent, CalendarSystem calendar)
     {
         var startDateInView = allDayEvent.StartDate.WithCalendar(calendar);
         var endDateInView = allDayEvent.EndDate.WithCalendar(calendar);

@@ -28,7 +28,7 @@ public class CalendarViewContentTest
         new TimedEvent(
             "Event 3",
             "Description 3",
-            // 2026-09-19 22:00 PT = 2026-09-20 01:00 ET, so outside the week when viewed in ET
+            // 2026-09-19 22:00 PT = 2026-09-20 01:00 ET, so outside the span when viewed in ET
             new LocalDateTime(2026, 9, 19, 22, 0, CalendarSystem.Gregorian).InZoneLeniently(PacificTime),
             new LocalDateTime(2026, 9, 19, 23, 0, CalendarSystem.Gregorian).InZoneLeniently(PacificTime)
         ),
@@ -76,104 +76,109 @@ public class CalendarViewContentTest
         )
     ];
 
+    private readonly LocalDate _startDateGregorian = new(2026, 9, 13, CalendarSystem.Gregorian);
+    private readonly LocalDate _endDateGregorian = new(2026, 9, 19, CalendarSystem.Gregorian);
+    private readonly LocalDate _startDateHebrew = new(5787, 1, 2, CalendarSystem.HebrewCivil);
+    private readonly LocalDate _endDateHebrew = new(5787, 1, 8, CalendarSystem.HebrewCivil);
+
     [Fact]
-    public void TimedEventsForWeek_GregorianOnly_GregorianEasternView()
+    public void TimedEventsForDaySpan_GregorianOnly_GregorianEasternView()
     {
         Assert.Equal(
-            // Event 3 is outside the week in Eastern Time, Event 4 is outside the week in all timezones
+            // Event 3 is outside the span in Eastern Time, Event 4 is outside the span in all timezones
             ["Event 1", "Event 2"],
-            CalendarViewContent.TimedDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar),
-                new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_eventsInGregorianCalendar),
+                _startDateGregorian, _endDateGregorian, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void TimedEventsForWeek_GregorianOnly_GregorianPacificView()
+    public void TimedEventsForDaySpan_GregorianOnly_GregorianPacificView()
     {
         Assert.Equal(
             ["Event 1", "Event 2", "Event 3"],
-            CalendarViewContent.TimedDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar),
-                    new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), PacificTime)
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_eventsInGregorianCalendar),
+                    _startDateGregorian, _endDateGregorian, PacificTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void TimedEventsForWeek_GregorianAndHebrew_GregorianEasternView()
+    public void TimedEventsForDaySpan_GregorianAndHebrew_GregorianEasternView()
     {
         Assert.Equal(
             ["Event 1", "Event 5", "Event 2", "Event 6"],
-            CalendarViewContent.TimedDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
-                    new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
+                    _startDateGregorian, _endDateGregorian, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void TimedEventsForWeek_GregorianOnly_HebrewEasternView()
+    public void TimedEventsForDaySpan_GregorianOnly_HebrewEasternView()
     {
         Assert.Equal(
-            ["Event 1", "Event 2"],  // Event 3 is outside the week
-            CalendarViewContent.TimedDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar),
-                    new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
+            ["Event 1", "Event 2"],  // Event 3 is outside the span
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_eventsInGregorianCalendar),
+                    _startDateHebrew, _endDateHebrew, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void TimedEventsForWeek_GregorianAndHebrew_HebrewEasternView()
+    public void TimedEventsForDaySpan_GregorianAndHebrew_HebrewEasternView()
     {
         Assert.Equal(
             ["Event 1", "Event 5", "Event 2", "Event 6"],
-            CalendarViewContent.TimedDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
-                    new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
+                    _startDateHebrew, _endDateHebrew, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void AllDayEventsForWeek_GregorianOnly_GregorianEasternView()
+    public void AllDayEventsForDaySpan_GregorianOnly_GregorianEasternView()
     {
         Assert.Equal(
             ["Event A", "Event B"],
-            CalendarViewContent.AllDayDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar),
-                    new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
+            CalendarViewContent.AllDayDaySpanItems(new EventCollection(_eventsInGregorianCalendar),
+                    _startDateGregorian, _endDateGregorian, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void AllDayEventsForWeek_GregorianAndHebrew_GregorianEasternView()
+    public void AllDayEventsForDaySpan_GregorianAndHebrew_GregorianEasternView()
     {
         Assert.Equal(
             ["Event A", "Event C", "Event B"],
-            CalendarViewContent.AllDayDaySpanItemsForWeek(
+            CalendarViewContent.AllDayDaySpanItems(
                     new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
-                    new LocalDate(2026, 9, 13, CalendarSystem.Gregorian), EasternTime)
+                    _startDateGregorian, _endDateGregorian, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
 
     [Fact]
-    public void AllDayEventsForWeek_GregorianOnly_HebrewEasternView()
+    public void AllDayEventsForDaySpan_GregorianOnly_HebrewEasternView()
     {
         Assert.Equal(
             ["Event A", "Event B"],
-            CalendarViewContent.AllDayDaySpanItemsForWeek(new EventCollection(_eventsInGregorianCalendar),
-                    new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
+            CalendarViewContent.AllDayDaySpanItems(new EventCollection(_eventsInGregorianCalendar),
+                    _startDateHebrew, _endDateHebrew, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }
     
     [Fact]
-    public void AllDayEventsForWeek_GregorianAndHebrew_HebrewEasternView()
+    public void AllDayEventsForDaySpan_GregorianAndHebrew_HebrewEasternView()
     {
         Assert.Equal(
             ["Event A", "Event C", "Event B"],
-            CalendarViewContent.AllDayDaySpanItemsForWeek(
+            CalendarViewContent.AllDayDaySpanItems(
                     new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
-                    new LocalDate(5787, 1, 2, CalendarSystem.HebrewCivil), EasternTime)
+                    _startDateHebrew, _endDateHebrew, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }

@@ -14,11 +14,15 @@ namespace Someday.Desktop;
 /// </summary>
 public sealed class DaySpanView : Panel
 {
+    // All calendar systems supported by NodaTime have 7-day weeks, so this is an assumption we can make.
+    // We will not make an assumption on what the first day of the week is since that is culture-specific.
+    private const int DaysInWeek = 7;
+
     private readonly Collection<DayTitleView> _dayTitles =
-        [.. Enumerable.Range(0, 7).Select(_ => new DayTitleView())];
+        [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayTitleView())];
 
     private readonly Collection<DayColumnView> _dayColumns =
-        [.. Enumerable.Range(0, 7).Select(_ => new DayColumnView())];
+        [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayColumnView())];
 
     public EventCollection? Events
     {
@@ -46,7 +50,7 @@ public sealed class DaySpanView : Panel
         set
         {
             field = value;
-            for (var i = 0; i < 7; i++)
+            for (var i = 0; i < DaysInWeek; i++)
             {
                 var date = field.PlusDays(i);
                 _dayTitles[i].Date = date;
@@ -55,6 +59,8 @@ public sealed class DaySpanView : Panel
             UpdateDayColumnsWithEvents();
         }
     }
+
+    private LocalDate EndDate => StartDate.PlusDays(DaysInWeek - 1);
 
     private void UpdateDayColumnsWithEvents()
     {
@@ -65,7 +71,7 @@ public sealed class DaySpanView : Panel
         {
             dayColumn.Items = [];
         }
-        var filteredEvents = TimedDaySpanItemsForWeek(events, StartDate, timeZone);
+        var filteredEvents = TimedDaySpanItems(events, StartDate, EndDate, timeZone);
         var timedItemsGroupedByDate = filteredEvents
             .OfType<TimedDaySpanItem>()
             .GroupBy(item => item.Date);
