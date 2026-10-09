@@ -28,9 +28,7 @@ public static class Program
         var fromTime = SystemClock.Instance.GetCurrentInstant().ToDateTimeOffset();
         var toTime = SystemClock.Instance.GetCurrentInstant().Plus(Duration.FromDays(14)).ToDateTimeOffset();
 
-        var events = await FetchCalendarEvents(service, fromTime, toTime);
-        Console.WriteLine(events.Count + " events found:");
-        foreach (var googleEvent in events)
+        await foreach (var googleEvent in FetchCalendarEvents(service, fromTime, toTime))
         {
             var start = googleEvent.Start.DateTimeDateTimeOffset;
             var end = googleEvent.End.DateTimeDateTimeOffset;
@@ -38,22 +36,22 @@ public static class Program
         }
     }
 
-    private static async Task<List<Event>> FetchCalendarEvents(CalendarService service, DateTimeOffset fromTime, DateTimeOffset toTime)
+    private static async IAsyncEnumerable<Event> FetchCalendarEvents(CalendarService service, DateTimeOffset fromTime, DateTimeOffset toTime)
     {
-        var events = new List<Event>();
         string? pageToken = null;
         do // pageToken will be null on the first iteration
         {
             var request = service.Events.List("primary");
-            request.MaxResults = 8;
+            request.MaxResults = 10;
             request.TimeMinDateTimeOffset = fromTime;
             request.TimeMaxDateTimeOffset = toTime;
             request.PageToken = pageToken;
             var response = await request.ExecuteAsync();
-            events.AddRange(response.Items);
+            foreach (var item in response.Items ?? Array.Empty<Event>())
+            {
+                yield return item;
+            }
             pageToken = response.NextPageToken;
         } while (pageToken is not null);
-
-        return events;
     }
 }
