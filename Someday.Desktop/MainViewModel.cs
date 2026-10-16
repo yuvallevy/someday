@@ -7,7 +7,7 @@ namespace Someday.Desktop;
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
-    public required EventCollection Events
+    public EventCollection Events
     {
         get;
         set
@@ -15,8 +15,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             field = value;
             OnPropertyChanged();
         }
-    }
-    
+    } = new EventCollection([]);
+
     public required DateTimeZone TimeZone
     {
         get;
@@ -26,7 +26,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged();
         }
     }
-    
+
     public LocalDate StartDate
     {
         get;
