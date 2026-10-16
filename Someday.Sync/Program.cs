@@ -15,7 +15,8 @@ public static class Program
             return;
         }
 
-        var credential = await GoogleCalendarAuth.AuthorizeAsync(clientSecretsPath);
+        using var auth = await GoogleCalendarAuth.CreateAsync(clientSecretsPath);
+        var credential = await auth.TryRestoreAsync() ?? await auth.AuthorizeAsync();
         Console.WriteLine($"Signed in. Tokens cached in {GoogleCalendarAuth.TokenStorePath}");
 
         var googleCalendarClient = new GoogleCalendarClient(credential);
