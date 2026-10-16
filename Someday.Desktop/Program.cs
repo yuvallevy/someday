@@ -18,6 +18,13 @@ public static class Program
         {
             DataContext = viewModel
         };
+
+        // Connect calendar once the main loop is up
+        application.Initialized += async (_, _) => await viewModel.LoadEvents();
+
+        application.UnhandledException += (_, e) =>
+            Eto.Forms.MessageBox.Show($"Unhandled: {e.ExceptionObject}");
+
         application.Run(mainForm);
     }
 }
