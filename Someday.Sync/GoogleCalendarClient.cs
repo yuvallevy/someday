@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Calendar.v3;
 using Google.Apis.Calendar.v3.Data;
@@ -24,19 +25,24 @@ public sealed class GoogleCalendarClient : IDisposable
         });
     }
 
-    public async IAsyncEnumerable<IEvent> FetchCalendarEvents(DateTimeOffset fromTime, DateTimeOffset toTime)
+    public async IAsyncEnumerable<IEvent> FetchCalendarEvents(
+        ZonedDateTime fromTime,
+        ZonedDateTime toTime,
+        string calendarId = "primary",
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         string? pageToken = null;
         do // pageToken will be null on the first iteration
         {
-            var request = service.Events.List("primary");
+            var request = service.Events.List(calendarId);
             request.MaxResults = MaxPageSize;
-            request.TimeMinDateTimeOffset = fromTime;
-            request.TimeMaxDateTimeOffset = toTime;
+            request.TimeMinDateTimeOffset = fromTime.ToDateTimeOffset();
+            request.TimeMaxDateTimeOffset = toTime.ToDateTimeOffset();
             request.PageToken = pageToken;
-            var response = await request.ExecuteAsync();
+            var response = await request.ExecuteAsync(cancellationToken);
             foreach (var googleEvent in response.Items ?? Array.Empty<Event>())
             {
+                cancellationToken.ThrowIfCancellationRequested(); 
                 var somedayEvent = GoogleEventToSomedayEvent(googleEvent);
                 if (somedayEvent is not null)
                 {

@@ -21,8 +21,8 @@ public static class Program
 
         var googleCalendarClient = new GoogleCalendarClient(credential);
 
-        var fromTime = SystemClock.Instance.GetCurrentInstant().ToDateTimeOffset();
-        var toTime = SystemClock.Instance.GetCurrentInstant().Plus(Duration.FromDays(14)).ToDateTimeOffset();
+        var fromTime = SystemClock.Instance.GetCurrentInstant().InZone(DateTimeZoneProviders.Tzdb.GetSystemDefault());
+        var toTime = SystemClock.Instance.GetCurrentInstant().InZone(DateTimeZoneProviders.Tzdb.GetSystemDefault()).Plus(Duration.FromDays(14));
 
         await foreach (var somedayEvent in googleCalendarClient.FetchCalendarEvents(fromTime, toTime))
         {
