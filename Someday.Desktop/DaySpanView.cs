@@ -24,6 +24,14 @@ public sealed class DaySpanView : Panel
     private readonly Collection<DayColumnView> _dayColumns =
         [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayColumnView())];
 
+    private readonly Scrollable _eventsScrollable;
+
+    /// <summary>
+    /// Flag indicating whether the current time has been scrolled into view.
+    /// We only want to do that once, so this is here to keep track.
+    /// </summary>
+    private bool _hasScrolledToNow;
+
     public EventCollection? Events
     {
         get;
@@ -41,6 +49,7 @@ public sealed class DaySpanView : Panel
         {
             field = value;
             UpdateDayColumnsWithEvents();
+            ScrollToCurrentTime();
         }
     }
 
@@ -58,6 +67,26 @@ public sealed class DaySpanView : Panel
             }
             UpdateDayColumnsWithEvents();
         }
+    }
+
+    /// <summary>
+    /// Scrolls so the current time is vertically centered in the viewport, clamped to the scrollable range.
+    /// Runs once, the first time both the time zone and a viewport size are available.
+    /// </summary>
+    private void ScrollToCurrentTime()
+    {
+        if (_hasScrolledToNow || TimeZone is not { } timeZone) return;
+
+        var viewportHeight = _eventsScrollable.ClientSize.Height;
+        if (viewportHeight <= 0) return;
+        _hasScrolledToNow = true;
+
+        var now = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).TimeOfDay;
+        var maxScroll = Math.Max(0, DaySpanViewHelpers.DayColumnHeight - viewportHeight);
+        var target = Math.Clamp(DaySpanViewHelpers.TimeSpanYPosition(now) - viewportHeight / 2, 0, maxScroll);
+
+        // Defer so the scroll isn't overwritten by the platform's own layout pass.
+        Application.Instance.AsyncInvoke(() => _eventsScrollable.ScrollPosition = new Point(0, target));
     }
 
     private LocalDate EndDate => StartDate.PlusDays(DaysInWeek - 1);
@@ -97,21 +126,23 @@ public sealed class DaySpanView : Panel
             [.. _dayColumns.Select(dayColumn => new TableCell(dayColumn, scaleWidth: true))]
         );
         eventsRow.Spacing = new Size(0, 0);
-        
-        var eventsRowScrollable = new Scrollable
+
+        _eventsScrollable = new Scrollable
         {
             Content = eventsRow,
             Border = BorderType.None,
             ExpandContentWidth = true,
             ExpandContentHeight = false
         };
+        // The viewport height is only known once layout has run, so wait for the first real size.
+        _eventsScrollable.SizeChanged += (_, _) => ScrollToCurrentTime();
 
         var mainLayout = new TableLayout
         {
             Rows =
             {
                 headerRow,
-                eventsRowScrollable
+                _eventsScrollable
             }
         };
 
