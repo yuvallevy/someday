@@ -5,17 +5,34 @@ namespace Someday.Desktop;
 
 public sealed class MainForm : Form
 {
+    private readonly CalendarHeaderView header = new();
     private readonly DaySpanView daySpanView = new();
     private readonly Panel host = new();
     private readonly Button connectButton = new() { Text = "Connect Google Calendar" };
     private readonly Label statusLabel = new() { TextAlignment = TextAlignment.Center };
     private readonly Control placeholder;
 
+    // The header stays fixed while the view below it is swapped (week now; month and day views later)
+    private readonly Panel viewHost = new();
+    private readonly Control calendarLayout;
+
     public MainForm()
     {
+        header.BindDataContext(c => c.Month, (MainViewModel vm) => vm.FocusMonth, DualBindingMode.OneWay);
+
         daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
+
+        viewHost.Content = daySpanView;
+        calendarLayout = new TableLayout
+        {
+            Rows =
+            {
+                header,
+                new TableRow(viewHost) { ScaleHeight = true }
+            }
+        };
 
         // async void because an event handler has nowhere to return a Task to
         connectButton.Click += async (_, _) =>
@@ -64,6 +81,6 @@ public sealed class MainForm : Form
         // Only offer the sign-in button when signed out
         connectButton.Visible = viewModel.Sync.State is CalendarSyncState.SignedOut;
 
-        host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? daySpanView : placeholder;
+        host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? calendarLayout : placeholder;
     }
 }

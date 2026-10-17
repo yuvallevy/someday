@@ -80,11 +80,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             value = value.WithCalendar(CalendarSystem);
             if (field == value) return;
             var oldStartDate = StartDate;
+            var oldFocusMonth = FocusMonth;
             field = value;
             OnPropertyChanged();
             OnStartDateChangedFrom(oldStartDate);
+            OnFocusMonthChangedFrom(oldFocusMonth);
         }
     }
+
+    /// <summary>
+    /// The month containing FocusDate, in FocusDate's calendar. Shared by all view kinds (week, month, day).
+    /// Only notifies when the month itself changes, so moving FocusDate within a month does not re-render its observers.
+    /// Used for the month/year display at the top of the screen.
+    /// </summary>
+    public YearMonth FocusMonth => FocusDate.ToYearMonth();
 
     // TODO: load from user preferences
     public IsoDayOfWeek FirstDayOfWeek
@@ -120,5 +129,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnStartDateChangedFrom(LocalDate oldStartDate)
     {
         if (StartDate != oldStartDate) OnPropertyChanged(nameof(StartDate));
+    }
+
+    private void OnFocusMonthChangedFrom(YearMonth oldFocusMonth)
+    {
+        if (FocusMonth != oldFocusMonth) OnPropertyChanged(nameof(FocusMonth));
     }
 }
