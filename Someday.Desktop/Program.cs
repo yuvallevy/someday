@@ -8,11 +8,12 @@ public static class Program
     public static void Main(string[] args)
     {
         var clientSecretsPath = args.FirstOrDefault() ?? "client_secret.json";
+        var timeZone = DateTimeZoneProviders.Tzdb.GetSystemDefault();
 
         using var viewModel = new MainViewModel(clientSecretsPath)
         {
-            TimeZone = DateTimeZoneProviders.Tzdb["America/Los_Angeles"],
-            StartDate = new LocalDate(2026, 9, 13, CalendarSystem.Gregorian)
+            TimeZone = timeZone,
+            FocusDate = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).Date
         };
 
         var application = new Eto.Forms.Application();

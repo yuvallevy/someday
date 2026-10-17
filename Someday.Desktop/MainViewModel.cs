@@ -2,6 +2,7 @@ using NodaTime;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Someday.Core;
+using Someday.Core.View;
 
 namespace Someday.Desktop;
 
@@ -48,25 +49,56 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public LocalDate StartDate
+    /// <summary>
+    /// The date the user is looking at. The displayed week is the one containing this date.
+    /// In the future this will be used similarly for month view, work-week view, and single-day view.
+    /// </summary>
+    public required LocalDate FocusDate
     {
         get;
         set
         {
             if (field == value) return;
+            var oldStartDate = StartDate;
             field = value;
             OnPropertyChanged();
+            OnStartDateChangedFrom(oldStartDate);
         }
     }
 
+    // TODO: load from user preferences
+    public IsoDayOfWeek FirstDayOfWeek
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            var oldStartDate = StartDate;
+            field = value;
+            OnPropertyChanged();
+            OnStartDateChangedFrom(oldStartDate);
+        }
+    } = IsoDayOfWeek.Sunday;
+
+    /// <summary>
+    /// The first day of the displayed week. Derived from FocusDate and FirstDayOfWeek.
+    /// </summary>
+    public LocalDate StartDate => CalendarWeek.StartOf(FocusDate, FirstDayOfWeek);
+
     public void Dispose() => Sync.Dispose();
 
-    public override string ToString() => $"ViewModel: State = {Sync.State}, StartDate = {StartDate}";
+    public override string ToString() =>
+        $"ViewModel: State = {Sync.State}, FocusDate = {FocusDate}, StartDate = {StartDate}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+
+    private void OnStartDateChangedFrom(LocalDate oldStartDate)
+    {
+        if (StartDate != oldStartDate) OnPropertyChanged(nameof(StartDate));
     }
 }
