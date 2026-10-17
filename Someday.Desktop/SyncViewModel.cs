@@ -75,7 +75,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception)
         {
-            Fail($"Could not read '{clientSecretsPath}': {exception.Message}");
+            Fail($"Could not read '{clientSecretsPath}': {exception.Message}", exception);
             return;
         }
 
@@ -112,7 +112,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception)
         {
-            Fail($"Sign-in failed: {exception.Message}");
+            Fail($"Sign-in failed: {exception.Message}", exception);
             return;
         }
 
@@ -126,35 +126,41 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         State = CalendarSyncState.Loading;
         StatusMessage = "Loading events...";
 
+        EventCollection events;
         try
         {
             using var client = new GoogleCalendarClient(credential);
             var from = startDate.AtStartOfDayInZone(timeZone);
             var to = startDate.PlusDays(7).AtStartOfDayInZone(timeZone);
 
-            var events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: shutdown.Token).ToListAsync());
-            EventsLoaded?.Invoke(events);
-            State = CalendarSyncState.Ready;
-            StatusMessage = string.Empty;
+            events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: shutdown.Token).ToListAsync());
         }
         catch (OperationCanceledException)
         {
             // Window is closing; nothing left to show.
+            return;
         }
         catch (TokenResponseException exception)
         {
             credential = null;
             State = CalendarSyncState.SignedOut;
             StatusMessage = $"Google rejected the saved sign-in ({exception.Error?.Error ?? "unknown"}). Please connect again.";
+            return;
         }
         catch (Exception exception)
         {
-            Fail($"Could not load events: {exception.Message}");
+            Fail($"Could not load events: {exception.Message}", exception);
+            return;
         }
+
+        EventsLoaded?.Invoke(events);
+        State = CalendarSyncState.Ready;
+        StatusMessage = string.Empty;
     }
 
-    private void Fail(string message)
+    private void Fail(string message, Exception? exception = null)
     {
+        Console.Error.WriteLine(exception is null ? message : $"{message}{Environment.NewLine}{exception}");
         State = CalendarSyncState.Failed;
         StatusMessage = message;
     }

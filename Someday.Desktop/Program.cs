@@ -26,7 +26,10 @@ public static class Program
         application.Initialized += async (_, _) => await viewModel.Sync.StartAsync(viewModel.StartDate, viewModel.TimeZone);
 
         application.UnhandledException += (_, e) =>
+        {
+            Console.Error.WriteLine($"Unhandled: {e.ExceptionObject}");
             Eto.Forms.MessageBox.Show($"Unhandled: {e.ExceptionObject}");
+        };
 
         application.Run(mainForm);
     }
