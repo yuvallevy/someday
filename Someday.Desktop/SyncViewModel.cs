@@ -39,7 +39,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             field = value;
             OnPropertyChanged();
         }
-    } = CalendarSyncState.Authorizing;
+    } = CalendarSyncState.SignedOut;
 
     public string StatusMessage
     {
@@ -53,9 +53,10 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     } = string.Empty;
 
     /// <summary>
-    /// Startup path. Tries the token cache and, on a hit, loads events. Does not try to sign in if signed out.
+    /// Startup path. Tries the token cache and, on a hit, goes straight to loading events.
+    /// If signed out, does not try to sign in; that should be triggered by user action.
     /// </summary>
-    public async Task LoadEvents(LocalDate startDate, DateTimeZone timeZone)
+    public async Task StartAsync(LocalDate startDate, DateTimeZone timeZone)
     {
         if (!File.Exists(clientSecretsPath))
         {
@@ -78,6 +79,48 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
+        if (credential is null)
+        {
+            State = CalendarSyncState.SignedOut;
+            StatusMessage = "Connect your Google account to see your calendar.";
+            return;
+        }
+
+        await LoadEventsAsync(startDate, timeZone);
+    }
+
+    /// <summary>
+    /// Interactive sign-in path. Opens a browser window to let the user authenticate.
+    /// Must be cancelable and triggered by user action.
+    /// </summary>
+    public async Task SignInAsync(LocalDate startDate, DateTimeZone timeZone)
+    {
+        if (auth is null || State is CalendarSyncState.Authorizing or CalendarSyncState.Loading) return;
+
+        State = CalendarSyncState.Authorizing;
+        StatusMessage = "Finish signing in in your browser...";
+
+        try
+        {
+            credential = await auth.AuthorizeAsync(shutdown.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            State = CalendarSyncState.SignedOut;
+            StatusMessage = "Sign-in cancelled.";
+            return;
+        }
+        catch (Exception exception)
+        {
+            Fail($"Sign-in failed: {exception.Message}");
+            return;
+        }
+
+        await LoadEventsAsync(startDate, timeZone);
+    }
+
+    private async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
+    {
         if (credential is null) return;
 
         State = CalendarSyncState.Loading;

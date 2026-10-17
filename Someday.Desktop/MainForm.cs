@@ -7,6 +7,7 @@ public sealed class MainForm : Form
 {
     private readonly DaySpanView daySpanView = new();
     private readonly Panel host = new();
+    private readonly Button connectButton = new() { Text = "Connect Google Calendar" };
     private readonly Label statusLabel = new() { TextAlignment = TextAlignment.Center };
     private readonly Control placeholder;
 
@@ -16,13 +17,22 @@ public sealed class MainForm : Form
         daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
 
+        // async void because an event handler has nowhere to return a Task to
+        connectButton.Click += async (_, _) =>
+        {
+            if (DataContext is MainViewModel viewModel)
+            {
+                await viewModel.Sync.SignInAsync(viewModel.StartDate, viewModel.TimeZone);
+            }
+        };
+
         placeholder = new StackLayout
         {
             Orientation = Orientation.Vertical,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             Spacing = 10,
-            Items = { statusLabel }
+            Items = { statusLabel, connectButton }
         };
 
         Title = "Someday";
@@ -50,6 +60,9 @@ public sealed class MainForm : Form
     private void Render(MainViewModel viewModel)
     {
         statusLabel.Text = viewModel.Sync.StatusMessage;
+
+        // Only offer the sign-in button when signed out
+        connectButton.Visible = viewModel.Sync.State is CalendarSyncState.SignedOut;
 
         host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? daySpanView : placeholder;
     }

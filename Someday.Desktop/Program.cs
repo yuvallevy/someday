@@ -22,7 +22,7 @@ public static class Program
         };
 
         // Attempt to log in and connect calendar once the main loop is up
-        application.Initialized += async (_, _) => await viewModel.Sync.LoadEvents(viewModel.StartDate, viewModel.TimeZone);
+        application.Initialized += async (_, _) => await viewModel.Sync.StartAsync(viewModel.StartDate, viewModel.TimeZone);
 
         application.UnhandledException += (_, e) =>
             Eto.Forms.MessageBox.Show($"Unhandled: {e.ExceptionObject}");
