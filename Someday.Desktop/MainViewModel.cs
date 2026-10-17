@@ -2,12 +2,32 @@ using NodaTime;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Someday.Core;
-using Someday.Core.EventTypes;
 
 namespace Someday.Desktop;
 
-public sealed class MainViewModel : INotifyPropertyChanged
+/// <summary>
+/// Top-level application state, including the calendar sync state and the current view.
+/// </summary>
+/// <remarks>
+/// Every public member must be accessed from the UI thread only.
+/// The async methods here are safe to await from a UI event handler. Eto's GTK platform installs a
+/// SynchronizationContext when the Application object is constructed, so each `await` resumes on the UI thread, causing
+/// any PropertyChanged events to fire there as well.
+/// Any logic that starts outside the UI thread must call in using Eto.Forms.Application.Instance.Invoke instead.
+///
+/// (This is not to be confused with GTK#'s native behavior which _does_ leave SynchronizationContext as null.
+/// Eto.Forms supplies an abstraction on top of GTK# to achieve this safety.)
+/// </remarks>
+public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
+    public MainViewModel(string clientSecretsPath)
+    {
+        Sync = new SyncViewModel(clientSecretsPath);
+        Sync.EventsLoaded += events => Events = events;
+    }
+
+    public SyncViewModel Sync { get; }
+
     public EventCollection Events
     {
         get;
@@ -39,59 +59,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public CalendarSyncState State
-    {
-        get;
-        private set
-        {
-            if (field == value) return;
-            field = value;
-            OnPropertyChanged();
-        }
-    } = CalendarSyncState.SignedOut;
+    public void Dispose() => Sync.Dispose();
 
-    public string StatusMessage
-    {
-        get;
-        private set
-        {
-            if (field == value) return;
-            field = value;
-            OnPropertyChanged();
-        }
-    } = string.Empty;
-
-    public async Task LoadEvents()
-    {
-        State = CalendarSyncState.Loading;
-        StatusMessage = "Loading events...";
-
-        // Sleep for 2 seconds to simulate a long-running operation.
-        await Task.Delay(2000);
-        Events = new EventCollection(new List<IEvent>
-        {
-            new TimedEvent(
-                "Sample Event",
-                "This is a sample event.",
-                new ZonedDateTime(new LocalDateTime(2026, 9, 14, 6, 0, 0, 0, CalendarSystem.Gregorian),
-                    DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4)),
-                new ZonedDateTime(new LocalDateTime(2026, 9, 14, 7, 0, 0, 0, CalendarSystem.Gregorian),
-                    DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4))
-            ),
-            new TimedEvent(
-                "Sample event with longer name",
-                "This is a sample event.",
-                new ZonedDateTime(new LocalDateTime(2026, 9, 15, 7, 15, 0, 0, CalendarSystem.Gregorian),
-                    DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4)),
-                new ZonedDateTime(new LocalDateTime(2026, 9, 15, 8, 45, 0, 0, CalendarSystem.Gregorian),
-                    DateTimeZoneProviders.Tzdb["America/New_York"], Offset.FromHours(-4))
-            )
-        });
-        State = CalendarSyncState.Ready;
-        StatusMessage = string.Empty;
-    }
-
-    public override string ToString() => $"ViewModel: State = {State}, StartDate = {StartDate}";
+    public override string ToString() => $"ViewModel: State = {Sync.State}, StartDate = {StartDate}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

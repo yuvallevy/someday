@@ -36,9 +36,9 @@ public sealed class MainForm : Form
 
         if (DataContext is not MainViewModel viewModel) return;
 
-        viewModel.PropertyChanged += (_, args) =>
+        viewModel.Sync.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.StatusMessage))
+            if (args.PropertyName is nameof(SyncViewModel.State) or nameof(SyncViewModel.StatusMessage))
             {
                 Render(viewModel);
             }
@@ -49,8 +49,8 @@ public sealed class MainForm : Form
 
     private void Render(MainViewModel viewModel)
     {
-        statusLabel.Text = viewModel.StatusMessage;
+        statusLabel.Text = viewModel.Sync.StatusMessage;
 
-        host.Content = viewModel.State is CalendarSyncState.Ready ? daySpanView : placeholder;
+        host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? daySpanView : placeholder;
     }
 }

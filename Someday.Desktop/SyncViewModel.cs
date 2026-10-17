@@ -1,0 +1,132 @@
+using NodaTime;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Responses;
+using Someday.Core;
+using Someday.Sync;
+
+namespace Someday.Desktop;
+
+/// <summary>
+/// Handles external calendar sign-in and event fetching.
+/// Raises EventsLoaded when new events arrive.
+/// </summary>
+/// <remarks>
+/// Threading contract same as MainViewModel - UI thread only. See there for more.
+/// </remarks>
+public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
+{
+    private readonly string clientSecretsPath;
+    private readonly CancellationTokenSource shutdown = new();
+
+    private GoogleCalendarAuth? auth;
+    private UserCredential? credential;
+
+    public SyncViewModel(string clientSecretsPath)
+    {
+        this.clientSecretsPath = clientSecretsPath;
+    }
+
+    public event Action<EventCollection>? EventsLoaded;
+
+    public CalendarSyncState State
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged();
+        }
+    } = CalendarSyncState.Authorizing;
+
+    public string StatusMessage
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged();
+        }
+    } = string.Empty;
+
+    /// <summary>
+    /// Startup path. Tries the token cache and, on a hit, loads events. Does not try to sign in if signed out.
+    /// </summary>
+    public async Task LoadEvents(LocalDate startDate, DateTimeZone timeZone)
+    {
+        if (!File.Exists(clientSecretsPath))
+        {
+            Fail($"No OAuth client file at '{clientSecretsPath}'.");
+            return;
+        }
+
+        try
+        {
+            auth = await GoogleCalendarAuth.CreateAsync(clientSecretsPath, cancellationToken: shutdown.Token);
+            credential = await auth.TryRestoreAsync(shutdown.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            Fail($"Could not read '{clientSecretsPath}': {exception.Message}");
+            return;
+        }
+
+        if (credential is null) return;
+
+        State = CalendarSyncState.Loading;
+        StatusMessage = "Loading events...";
+
+        try
+        {
+            using var client = new GoogleCalendarClient(credential);
+            var from = startDate.AtStartOfDayInZone(timeZone);
+            var to = startDate.PlusDays(7).AtStartOfDayInZone(timeZone);
+
+            var events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: shutdown.Token).ToListAsync());
+            EventsLoaded?.Invoke(events);
+            State = CalendarSyncState.Ready;
+            StatusMessage = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // Window is closing; nothing left to show.
+        }
+        catch (TokenResponseException exception)
+        {
+            credential = null;
+            State = CalendarSyncState.SignedOut;
+            StatusMessage = $"Google rejected the saved sign-in ({exception.Error?.Error ?? "unknown"}). Please connect again.";
+        }
+        catch (Exception exception)
+        {
+            Fail($"Could not load events: {exception.Message}");
+        }
+    }
+
+    private void Fail(string message)
+    {
+        State = CalendarSyncState.Failed;
+        StatusMessage = message;
+    }
+
+    public void Dispose()
+    {
+        shutdown.Cancel();
+        shutdown.Dispose();
+        auth?.Dispose();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+}
