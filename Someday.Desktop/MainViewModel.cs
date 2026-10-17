@@ -50,14 +50,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
+    /// The calendar system all displayed dates are expressed in.
+    /// Changing it converts FocusDate (and therefore StartDate) into the new calendar, which is how it reaches the views:
+    /// everything downstream reads the calendar off the dates it is given.
+    /// </summary>
+    // TODO: load from user preferences
+    public CalendarSystem CalendarSystem
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged();
+            FocusDate = FocusDate.WithCalendar(value);
+        }
+    } = CalendarSystem.Gregorian;
+
+    /// <summary>
     /// The date the user is looking at. The displayed week is the one containing this date.
     /// In the future this will be used similarly for month view, work-week view, and single-day view.
+    /// Always in CalendarSystem; a date in any other calendar is converted on assignment.
     /// </summary>
     public required LocalDate FocusDate
     {
         get;
         set
         {
+            value = value.WithCalendar(CalendarSystem);
             if (field == value) return;
             var oldStartDate = StartDate;
             field = value;
@@ -81,14 +101,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     } = IsoDayOfWeek.Sunday;
 
     /// <summary>
-    /// The first day of the displayed week. Derived from FocusDate and FirstDayOfWeek.
+    /// The first day of the displayed week. Derived from FocusDate and FirstDayOfWeek, so it shares FocusDate's calendar.
     /// </summary>
     public LocalDate StartDate => CalendarWeek.StartOf(FocusDate, FirstDayOfWeek);
 
     public void Dispose() => Sync.Dispose();
 
     public override string ToString() =>
-        $"ViewModel: State = {Sync.State}, FocusDate = {FocusDate}, StartDate = {StartDate}";
+        $"ViewModel: State = {Sync.State}, CalendarSystem = {CalendarSystem}, FocusDate = {FocusDate}, StartDate = {StartDate}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
