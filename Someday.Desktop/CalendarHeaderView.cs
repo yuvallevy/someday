@@ -29,14 +29,17 @@ internal sealed class CalendarHeaderView : Panel
         }
     }
 
+    private readonly Button _todayButton = new() { Text = "Today" };
     private readonly Button _previousButton = new() { Text = "<", MinimumSize = new Size(30, 0) };
     private readonly Button _nextButton = new() { Text = ">", MinimumSize = new Size(30, 0) };
 
+    public event EventHandler? TodayClicked;
     public event EventHandler? PreviousClicked;
     public event EventHandler? NextClicked;
 
     public CalendarHeaderView()
     {
+        _todayButton.Click += (_, e) => TodayClicked?.Invoke(this, e);
         _previousButton.Click += (_, e) => PreviousClicked?.Invoke(this, e);
         _nextButton.Click += (_, e) => NextClicked?.Invoke(this, e);
 
@@ -46,7 +49,7 @@ internal sealed class CalendarHeaderView : Panel
             Orientation = Orientation.Horizontal,
             VerticalContentAlignment = VerticalAlignment.Center,
             Spacing = 6,
-            Items = { _previousButton, _nextButton, _monthLabel }
+            Items = { _todayButton, _previousButton, _nextButton, _monthLabel }
         };
     }
 }

@@ -120,6 +120,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public CalendarViewKind ViewKind { get; set; } = CalendarViewKind.Week;
 
+    public void GoToToday() =>
+        FocusDate = SystemClock.Instance.GetCurrentInstant().InZone(TimeZone).Date;
+
     public void GoToPrevious() => FocusDate = Step(-1);
 
     public void GoToNext() => FocusDate = Step(1);
