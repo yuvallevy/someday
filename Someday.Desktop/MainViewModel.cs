@@ -80,20 +80,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             value = value.WithCalendar(CalendarSystem);
             if (field == value) return;
             var oldStartDate = StartDate;
-            var oldFocusMonth = FocusMonth;
+            var oldVisibleDateRange = VisibleDateRange;
             field = value;
             OnPropertyChanged();
             OnStartDateChangedFrom(oldStartDate);
-            OnFocusMonthChangedFrom(oldFocusMonth);
+            OnVisibleDateRangeChangedFrom(oldVisibleDateRange);
         }
     }
-
-    /// <summary>
-    /// The month containing FocusDate, in FocusDate's calendar. Shared by all view kinds (week, month, day).
-    /// Only notifies when the month itself changes, so moving FocusDate within a month does not re-render its observers.
-    /// Used for the month/year display at the top of the screen.
-    /// </summary>
-    public YearMonth FocusMonth => FocusDate.ToYearMonth();
 
     // TODO: load from user preferences
     public IsoDayOfWeek FirstDayOfWeek
@@ -103,9 +96,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (field == value) return;
             var oldStartDate = StartDate;
+            var oldVisibleDateRange = VisibleDateRange;
             field = value;
             OnPropertyChanged();
             OnStartDateChangedFrom(oldStartDate);
+            OnVisibleDateRangeChangedFrom(oldVisibleDateRange);
         }
     } = IsoDayOfWeek.Sunday;
 
@@ -113,6 +108,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// The first day of the displayed week. Derived from FocusDate and FirstDayOfWeek, so it shares FocusDate's calendar.
     /// </summary>
     public LocalDate StartDate => CalendarWeek.StartOf(FocusDate, FirstDayOfWeek);
+
+    /// <summary>
+    /// The last day of the displayed week. Derived from StartDate and therefore also shares FocusDate's calendar.
+    /// </summary>
+    public LocalDate EndDate => CalendarWeek.EndOf(FocusDate, FirstDayOfWeek);
+
+    public (LocalDate Start, LocalDate End) VisibleDateRange => (StartDate, EndDate);
 
     /// <summary>
     /// The span of time shown in the UI. Also controls how far Previous/Next move FocusDate.
@@ -153,8 +155,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (StartDate != oldStartDate) OnPropertyChanged(nameof(StartDate));
     }
 
-    private void OnFocusMonthChangedFrom(YearMonth oldFocusMonth)
+    private void OnVisibleDateRangeChangedFrom((LocalDate Start, LocalDate End) oldVisibleDateRange)
     {
-        if (FocusMonth != oldFocusMonth) OnPropertyChanged(nameof(FocusMonth));
+        if (VisibleDateRange != oldVisibleDateRange) OnPropertyChanged(nameof(VisibleDateRange));
     }
 }

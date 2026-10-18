@@ -18,7 +18,8 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        header.BindDataContext(c => c.Month, (MainViewModel vm) => vm.FocusMonth, DualBindingMode.OneWay);
+        header.BindDataContext(c => c.VisibleDateRange, (MainViewModel vm) => vm.VisibleDateRange,
+            DualBindingMode.OneWay);
 
         header.TodayClicked += (_, _) => (DataContext as MainViewModel)?.GoToToday();
         header.PreviousClicked += (_, _) => (DataContext as MainViewModel)?.GoToPrevious();

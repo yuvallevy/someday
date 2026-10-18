@@ -16,16 +16,31 @@ internal sealed class CalendarHeaderView : Panel
         VerticalAlignment = VerticalAlignment.Center
     };
 
-    public YearMonth? Month
+    public (LocalDate Start, LocalDate End)? VisibleDateRange
     {
         get;
         set
         {
             if (field == value) return;
             field = value;
-            if (value is not { } month) return;
-            var monthName = CalendarMonth.MonthName(month.Month, month.Year, month.Calendar);
-            _monthLabel.Text = $"{monthName} {month.Year}";
+            if (value is null) return;
+
+            var start = new YearMonth(value.Value.Start.Year, value.Value.Start.Month, value.Value.Start.Calendar);
+            var end = new YearMonth(value.Value.End.Year, value.Value.End.Month, value.Value.End.Calendar);
+
+            if (start.Month == end.Month && start.Year == end.Year)
+            {
+                var monthName = CalendarMonth.MonthName(start.Month, start.Year, start.Calendar);
+                _monthLabel.Text = $"{monthName} {start.Year}";
+            }
+            else
+            {
+                var startMonthName = CalendarMonth.MonthName(start.Month, start.Year, start.Calendar);
+                var endMonthName = CalendarMonth.MonthName(end.Month, end.Year, end.Calendar);
+                _monthLabel.Text = start.Year == end.Year
+                    ? $"{startMonthName} \u2013 {endMonthName} {start.Year}"
+                    : $"{startMonthName} {start.Year} \u2013 {endMonthName} {end.Year}";
+            }
         }
     }
 
