@@ -28,8 +28,12 @@ public static class CalendarMonth
         "Esfand"
     ];
 
-    public static string MonthName(int monthNumber, int year, CalendarSystem calendarSystem)
+    public static string MonthName(LocalDate date)
     {
+        var monthNumber = date.Month;
+        var year = date.Year;
+        var calendarSystem = date.Calendar;
+
         if (calendarSystem == CalendarSystem.Gregorian)
             return CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(monthNumber);
         if (calendarSystem == CalendarSystem.HebrewCivil)
