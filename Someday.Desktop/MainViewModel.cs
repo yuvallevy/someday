@@ -114,6 +114,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public LocalDate StartDate => CalendarWeek.StartOf(FocusDate, FirstDayOfWeek);
 
+    public void GoToPrevious() => FocusDate = Step(-1);
+
+    public void GoToNext() => FocusDate = Step(1);
+
+    /// <summary>
+    /// Returns the FocusDate that is the given number of weeks away, snapped to the start of the week.
+    /// </summary>
+    private LocalDate Step(int offset) => StartDate.PlusWeeks(offset);
+
     public void Dispose() => Sync.Dispose();
 
     public override string ToString() =>

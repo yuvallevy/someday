@@ -29,9 +29,24 @@ internal sealed class CalendarHeaderView : Panel
         }
     }
 
+    private readonly Button _previousButton = new() { Text = "<", MinimumSize = new Size(30, 0) };
+    private readonly Button _nextButton = new() { Text = ">", MinimumSize = new Size(30, 0) };
+
+    public event EventHandler? PreviousClicked;
+    public event EventHandler? NextClicked;
+
     public CalendarHeaderView()
     {
+        _previousButton.Click += (_, e) => PreviousClicked?.Invoke(this, e);
+        _nextButton.Click += (_, e) => NextClicked?.Invoke(this, e);
+
         Padding = new Padding(10, 6);
-        Content = _monthLabel;
+        Content = new StackLayout
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Spacing = 6,
+            Items = { _previousButton, _nextButton, _monthLabel }
+        };
     }
 }

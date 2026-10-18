@@ -20,6 +20,9 @@ public sealed class MainForm : Form
     {
         header.BindDataContext(c => c.Month, (MainViewModel vm) => vm.FocusMonth, DualBindingMode.OneWay);
 
+        header.PreviousClicked += (_, _) => (DataContext as MainViewModel)?.GoToPrevious();
+        header.NextClicked += (_, _) => (DataContext as MainViewModel)?.GoToNext();
+
         daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
