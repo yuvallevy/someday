@@ -114,14 +114,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public LocalDate StartDate => CalendarWeek.StartOf(FocusDate, FirstDayOfWeek);
 
+    /// <summary>
+    /// The span of time shown in the UI. Also controls how far Previous/Next move FocusDate.
+    /// Only the week view exists today.
+    /// </summary>
+    public CalendarViewKind ViewKind { get; set; } = CalendarViewKind.Week;
+
     public void GoToPrevious() => FocusDate = Step(-1);
 
     public void GoToNext() => FocusDate = Step(1);
 
     /// <summary>
-    /// Returns the FocusDate that is the given number of weeks away, snapped to the start of the week.
+    /// Returns the FocusDate that is the given number of view-units away, snapped to the start of that unit.
     /// </summary>
-    private LocalDate Step(int offset) => StartDate.PlusWeeks(offset);
+    private LocalDate Step(int offset) => ViewKind switch
+    {
+        CalendarViewKind.Week => StartDate.PlusWeeks(offset),
+        _ => throw new ArgumentOutOfRangeException(nameof(offset), ViewKind, null)
+    };
 
     public void Dispose() => Sync.Dispose();
 
