@@ -33,6 +33,12 @@ internal sealed class DayColumnView : PixelLayout
                 };
                 Add(itemView, 0, DaySpanViewHelpers.TimeSpanYPosition(item.StartTime));
             }
+
+            // Workaround for an Eto bug on GTK3: PixelLayout.Add wraps each child in a container that it never shows,
+            // and GTK skips hidden widgets during layout, so children added after the window is shown never appear.
+            // (Children added before then are fine, because showing the window shows everything inside it.)
+            // Setting Visible makes Eto call ShowAll on this layout, which reaches the wrappers.
+            Visible = true;
         }
     } = [];
 
