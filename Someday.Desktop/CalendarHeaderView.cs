@@ -25,25 +25,7 @@ internal sealed class CalendarHeaderView : Panel
             field = value;
             if (value is null) return;
 
-            var start = value.Value.Start;
-            var end = value.Value.End;
-
-            // Common case: displayed range falls within one month, e.g. "October 2026"
-            if (start.Month == end.Month && start.Year == end.Year)
-            {
-                var monthName = CalendarMonth.MonthName(start);
-                _monthLabel.Text = $"{monthName} {start.Year}";
-            }
-            else
-            {
-                var startMonthName = CalendarMonth.MonthName(start);
-                var endMonthName = CalendarMonth.MonthName(end);
-                _monthLabel.Text = start.Year == end.Year
-                    // Displayed range spans two months in the same year, e.g. "October – November 2026"
-                    ? $"{startMonthName} \u2013 {endMonthName} {start.Year}"
-                    // Displayed range spans two months in different years, e.g. "December 2026 – January 2027"
-                    : $"{startMonthName} {start.Year} \u2013 {endMonthName} {end.Year}";
-            }
+            _monthLabel.Text = CalendarMonth.RangeCaption(value.Value.Start, value.Value.End);
         }
     }
 
