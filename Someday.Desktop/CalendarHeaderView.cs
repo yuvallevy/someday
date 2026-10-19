@@ -10,6 +10,12 @@ namespace Someday.Desktop;
 /// </summary>
 internal sealed class CalendarHeaderView : Panel
 {
+    private const float NormalOpacity = 0.5f;
+    private const float HoverOpacity = 1.0f;
+    private static readonly Color LinkBaseColor = SystemColors.ControlText;
+    private static readonly Color LinkColor = new Color(LinkBaseColor.R, LinkBaseColor.G, LinkBaseColor.B, NormalOpacity);
+    private static readonly Color LinkHoverColor = new Color(LinkBaseColor.R, LinkBaseColor.G, LinkBaseColor.B, HoverOpacity);
+
     private readonly Label _monthLabel = new()
     {
         Font = new Font(SystemFont.Bold, 14.0f),
@@ -26,6 +32,22 @@ internal sealed class CalendarHeaderView : Panel
             if (value is null) return;
 
             _monthLabel.Text = CalendarMonth.RangeCaption(value.Value.Start, value.Value.End);
+            RenderAlternatives();
+        }
+    }
+
+    /// <summary>
+    /// The calendars the user can switch between.
+    /// Each one other than the currently selected one gets a link to switch to it.
+    /// </summary>
+    public IReadOnlyList<CalendarSystem>? AvailableCalendars
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            RenderAlternatives();
         }
     }
 
@@ -36,6 +58,14 @@ internal sealed class CalendarHeaderView : Panel
     public event EventHandler? TodayClicked;
     public event EventHandler? PreviousClicked;
     public event EventHandler? NextClicked;
+    public event EventHandler<CalendarSystem>? CalendarSelected;
+
+    private readonly StackLayout _alternativesLayout = new()
+    {
+        Orientation = Orientation.Horizontal,
+        VerticalContentAlignment = VerticalAlignment.Center,
+        Spacing = 10
+    };
 
     public CalendarHeaderView()
     {
@@ -49,7 +79,32 @@ internal sealed class CalendarHeaderView : Panel
             Orientation = Orientation.Horizontal,
             VerticalContentAlignment = VerticalAlignment.Center,
             Spacing = 6,
-            Items = { _todayButton, _previousButton, _nextButton, _monthLabel }
+            Items = { _todayButton, _previousButton, _nextButton, _monthLabel, _alternativesLayout }
         };
+    }
+
+    /// <summary>
+    /// Rebuilds the links from scratch. There are only a handful, and this avoids keeping a calendar-to-link map in sync.
+    /// </summary>
+    private void RenderAlternatives()
+    {
+        _alternativesLayout.Items.Clear();
+        if (VisibleDateRange is not var (start, end) || AvailableCalendars is null) return;
+
+        foreach (var calendar in AvailableCalendars)
+        {
+            if (calendar == start.Calendar) continue;
+            var link = new LinkButton
+            {
+                Text = CalendarMonth.RangeCaption(start.WithCalendar(calendar), end.WithCalendar(calendar)),
+                TextColor = LinkColor,
+                Font = new Font(SystemFont.Bold, 10.0f),
+                Style = "no-underline"
+            };
+            link.Click += (_, _) => CalendarSelected?.Invoke(this, calendar);
+            link.MouseEnter += (sender, e) => link.TextColor = LinkHoverColor;
+            link.MouseLeave += (sender, e) => link.TextColor = LinkColor;
+            _alternativesLayout.Items.Add(link);
+        }
     }
 }

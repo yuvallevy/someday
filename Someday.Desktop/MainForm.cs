@@ -20,10 +20,16 @@ public sealed class MainForm : Form
     {
         header.BindDataContext(c => c.VisibleDateRange, (MainViewModel vm) => vm.VisibleDateRange,
             DualBindingMode.OneWay);
+        header.BindDataContext(c => c.AvailableCalendars, (MainViewModel vm) => vm.AvailableCalendars,
+            DualBindingMode.OneWay);
 
         header.TodayClicked += (_, _) => (DataContext as MainViewModel)?.GoToToday();
         header.PreviousClicked += (_, _) => (DataContext as MainViewModel)?.GoToPrevious();
         header.NextClicked += (_, _) => (DataContext as MainViewModel)?.GoToNext();
+        header.CalendarSelected += (_, calendar) =>
+        {
+            if (DataContext is MainViewModel viewModel) viewModel.CalendarSystem = calendar;
+        };
 
         daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);

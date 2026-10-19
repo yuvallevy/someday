@@ -53,6 +53,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// The calendar system all displayed dates are expressed in.
     /// Changing it converts FocusDate (and therefore StartDate) into the new calendar, which is how it reaches the views:
     /// everything downstream reads the calendar off the dates it is given.
+    /// Should be one of AvailableCalendars (not enforced).
     /// </summary>
     // TODO: load from user preferences
     public CalendarSystem CalendarSystem
@@ -66,6 +67,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             FocusDate = FocusDate.WithCalendar(value);
         }
     } = CalendarSystem.Gregorian;
+
+    /// <summary>
+    /// The calendar systems the user has enabled and can switch CalendarSystem between. Should contain CalendarSystem.
+    /// </summary>
+    // TODO: load from user preferences
+    public IReadOnlyList<CalendarSystem> AvailableCalendars
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    } = [CalendarSystem.Gregorian, CalendarSystem.HebrewCivil];
 
     /// <summary>
     /// The date the user is looking at. The displayed week is the one containing this date.
