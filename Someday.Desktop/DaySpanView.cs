@@ -114,16 +114,26 @@ public sealed class DaySpanView : Panel
 
     public DaySpanView()
     {
+        // Empty spacer with the same fixed width as the time column, so day titles line up with day columns
+        var headerSpacer = new Panel { Width = DaySpanViewHelpers.TimeColumnWidth };
         var headerRow = TableLayout.Horizontal(
-            _dayTitles.Count,
-            // Use scaleWidth so the width given in DayTitle acts only as a base width to be scaled proportionally.
-            [.. _dayTitles.Select(dayTitle => new TableCell(dayTitle, scaleWidth: true))]
+            _dayTitles.Count + 1,
+            [
+                new TableCell(headerSpacer),
+                // Use scaleWidth so the width given in DayTitle acts only as a base width to be scaled proportionally.
+                .. _dayTitles.Select(dayTitle => new TableCell(dayTitle, scaleWidth: true))
+            ]
         );
         headerRow.Spacing = new Size(0, 0);
 
+        // Everything in the events row should be scrollable at once (time column and all days),
+        // which is more easily achievable with 2 TableLayouts of 1 row each as opposed to one 2x2 table
         var eventsRow = TableLayout.Horizontal(
-            _dayColumns.Count,
-            [.. _dayColumns.Select(dayColumn => new TableCell(dayColumn, scaleWidth: true))]
+            _dayColumns.Count + 1,
+            [
+                new TableCell(new TimeColumnView()),  // no scaleWidth so it doesn't grow with the other columns
+                .. _dayColumns.Select(dayColumn => new TableCell(dayColumn, scaleWidth: true))
+            ]
         );
         eventsRow.Spacing = new Size(0, 0);
 

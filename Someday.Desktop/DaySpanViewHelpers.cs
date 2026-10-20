@@ -7,6 +7,9 @@ internal static class DaySpanViewHelpers
     // Base width - arbitrary number, will be scaled to fit the available space by TableLayout
     public const int DayColumnBaseWidth = 48;
 
+    // Width of the hour label column on the left
+    public const int TimeColumnWidth = 64;
+
     // One hour will take up this much vertical space in the day span view
     private const int DaySpanItemHourHeight = 60;
 
@@ -17,7 +20,7 @@ internal static class DaySpanViewHelpers
     // to make if we want to keep the table layout perfectly rectangular.
     // TODO: Taking DST into account might actually be useful for single-day view. Consider revising.
     private const int HoursInDay = 24;
-    
+
     public const int DayColumnHeight = DaySpanItemHourHeight * HoursInDay;
 
     public static int TimeSpanYPosition(LocalTime startTime)
