@@ -17,6 +17,7 @@ public static class Program
         };
 
         var application = new Eto.Forms.Application();
+        ConfigureControlStyles(); // After Application, which initializes GTK
         var mainForm = new MainForm
         {
             DataContext = viewModel
@@ -32,5 +33,17 @@ public static class Program
         };
 
         application.Run(mainForm);
+    }
+
+    private static void ConfigureControlStyles()
+    {
+        // The GTK theme underlines link buttons with CSS on the child label (button:link > label)
+        var css = new Gtk.CssProvider();
+        // support for text-decoration alone is dodgy - using text-decoration-line instead
+        css.LoadFromData("button.no-underline > label { text-decoration-line: none; }");
+        Gtk.StyleContext.AddProviderForScreen(Gdk.Screen.Default, css, Gtk.StyleProviderPriority.Application);
+
+        Eto.Style.Add<Eto.GtkSharp.Forms.Controls.LinkButtonHandler>("no-underline", handler =>
+            handler.Control.StyleContext.AddClass("no-underline"));
     }
 }
