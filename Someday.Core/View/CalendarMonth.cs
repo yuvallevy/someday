@@ -1,5 +1,6 @@
 using System.Globalization;
 using NodaTime;
+using NodaTime.Calendars;
 
 namespace Someday.Core.View;
 
@@ -34,15 +35,15 @@ public static class CalendarMonth
         var year = date.Year;
         var calendarSystem = date.Calendar;
 
-        if (calendarSystem == CalendarSystem.Gregorian)
+        if (calendarSystem.Eras.Contains(Era.Common))
             return CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(monthNumber);
-        if (calendarSystem == CalendarSystem.HebrewCivil)
+        if (calendarSystem.Eras.Contains(Era.AnnoMundi))
             return CalendarSystem.HebrewCivil.IsLeapYear(year)
                 ? HebrewLeapMonthsEnglish[monthNumber - 1]
                 : HebrewStandardMonthsEnglish[monthNumber - 1];
-        if (calendarSystem == CalendarSystem.IslamicBcl)
+        if (calendarSystem.Eras.Contains(Era.AnnoHegirae))
             return IslamicLunarMonthsEnglish[monthNumber - 1];
-        if (calendarSystem == CalendarSystem.PersianAstronomical)
+        if (calendarSystem.Eras.Contains(Era.AnnoPersico))
             return PersianMonthsEnglish[monthNumber - 1];
         throw new ArgumentException($"Unsupported calendar system: {calendarSystem}");
     }
