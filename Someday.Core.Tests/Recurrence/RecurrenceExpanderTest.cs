@@ -1,212 +1,295 @@
 using System.Collections.Generic;
 using System.Linq;
 using NodaTime;
+using NodaTime.Text;
+using Someday.Core.EventTypes;
 using Someday.Core.Recurrence;
 
 namespace Someday.Core.Tests.Recurrence;
 
 public class RecurrenceExpanderTest
 {
+    private static readonly DateTimeZone EasternTime = DateTimeZoneProviders.Tzdb["America/New_York"];
+    private static readonly LocalDatePattern BasicIsoDate = LocalDatePattern.CreateWithInvariantCulture("yyyyMMdd");
+
+    // RFC 7529 §4.3.3: an anniversary on 7 Adar I (happy birthday, me!) falls on 7 Adar in common years.
+    // Alas, I continue to age despite having been born in the leap month.
     [Fact]
-    public void ExpandRule_ReturnsExpectedDates()
+    public void Expand_HebrewYearlyInAdarI_Forward()
     {
-        var rule = new RecurrenceRule { Frequency = Frequency.Daily, Interval = 1 };
-        var firstDate = new LocalDate(2026, 10, 22);
-        var stopAfter = new LocalDate(2026, 10, 29);
+        Assert.Equal(
+            ["19970214", "19980305", "19990223", "20000213", "20010302"],
+            ExpandToIsoStrings(new RecurrenceRule
+            {
+                Frequency = Frequency.Yearly, Scale = CalendarSystem.HebrewCivil,
+                ByMonth = [new RScaleMonth(5, true)], ByMonthDay = [7], Skip = SkipMode.Forward,
+                Count = 5
+            }, "19970214"));
+    }
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
+    // Purim Katan is celebrated on 14 Adar I in leap years, but is not observed at all in common years.
+    // (Purim itself is celebrated on 14 Adar II = 14 Adar in common years.)
+    [Fact]
+    public void Expand_HebrewYearlyInAdarI_Omit()
+    {
+        Assert.Equal(
+            ["19970221", "20000220", "20030216", "20050223", "20080220"],
+            ExpandToIsoStrings(new RecurrenceRule
+            {
+                Frequency = Frequency.Yearly, Scale = CalendarSystem.HebrewCivil,
+                ByMonth = [new RScaleMonth(5, true)], ByMonthDay = [14], Skip = SkipMode.Omit,
+                Count = 5
+            }, "19970221"));
+    }
 
-        List<LocalDate> expected =
-        [
-            new(2026, 10, 22),
-            new(2026, 10, 23),
-            new(2026, 10, 24),
-            new(2026, 10, 25),
-            new(2026, 10, 26),
-            new(2026, 10, 27),
-            new(2026, 10, 28),
-            new(2026, 10, 29)
-        ];
-        Assert.Equal(expected, result);
+    // Occasions falling in Adar in common years are shifted to Adar II, not Adar I, in leap years.
+    [Fact]
+    public void Expand_HebrewYearlyInAdar_FallsInAdarIIInLeapYears()
+    {
+        var dates = ExpandYearly(new LocalDate(5786, 6, 14, CalendarSystem.HebrewCivil),
+            new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.HebrewCivil, Count = 3 });
+        Assert.Equal(
+            [
+                new LocalDate(5786, 6, 14, CalendarSystem.HebrewCivil), // Adar
+                new LocalDate(5787, 7, 14, CalendarSystem.HebrewCivil), // Adar II (NodaTime numbering)
+                new LocalDate(5788, 6, 14, CalendarSystem.HebrewCivil) // Adar
+            ],
+            dates);
     }
 
     [Fact]
-    public void ExpandRule_StopsAfterCount()
+    public void Expand_HebrewMonthly_CountsBothAdars()
     {
+        var dates = ExpandYearly(new LocalDate(5787, 5, 1, CalendarSystem.HebrewCivil),
+            new RecurrenceRule { Frequency = Frequency.Monthly, Scale = CalendarSystem.HebrewCivil, Count = 4 });
+        Assert.Equal(
+            [5, 6, 7, 8], // Shevat, Adar I, Adar II, Nisan
+            dates.Select(date => date.Month));
+    }
+
+    [Theory]
+    [InlineData(SkipMode.Omit)]
+    [InlineData(SkipMode.Backward)]
+    [InlineData(SkipMode.Forward)]
+    public void Expand_Hebrew30Heshvan(SkipMode skip)
+    {
+        var hebrew = CalendarSystem.HebrewCivil;
+        var firstYear = Enumerable.Range(5786, 10).First(year => hebrew.GetDaysInMonth(year, 2) == 30);
         var rule = new RecurrenceRule
         {
-            Frequency = Frequency.Daily,
-            Interval = 1,
-            Count = 3
+            Frequency = Frequency.Yearly, Scale = CalendarSystem.HebrewCivil, Skip = skip,
+            Until = new RecurrenceUntil.Date(new LocalDate(2100, 1, 1, CalendarSystem.Gregorian))
         };
-        var firstDate = new LocalDate(2026, 10, 22);
-        var stopAfter = new LocalDate(2026, 10, 29);
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
+        var expected = Enumerable.Range(firstYear, 20)
+            .Select(year => hebrew.GetDaysInMonth(year, 2) == 30
+                ? new LocalDate(year, 2, 30, hebrew)
+                : skip switch
+                {
+                    SkipMode.Backward => new LocalDate(year, 2, 29, hebrew),
+                    SkipMode.Forward => new LocalDate(year, 3, 1, hebrew),
+                    _ => (LocalDate?)null
+                })
+            .OfType<LocalDate>()
+            .ToList();
 
-        List<LocalDate> expected = [new(2026, 10, 22), new(2026, 10, 23), new(2026, 10, 24)];
-        Assert.Equal(expected, result);
+        Assert.Equal(expected, ExpandYearly(new LocalDate(firstYear, 2, 30, hebrew), rule).Take(expected.Count));
+    }
+
+    // RFC 7529 §4.3.4: a February 29 occasion, with each SKIP mode.
+    [Theory]
+    // Leap babies differ in whether they prefer to shift their birthday backward or forward.
+    [InlineData(SkipMode.Forward, "20120229 20130301 20140301 20150301 20160229 20170301")]
+    [InlineData(SkipMode.Backward, "20120229 20130228 20140228 20150228 20160229 20170228")]
+    // In contrast, wishing someone a happy leap day is something you only want to do on February 29th itself.
+    [InlineData(SkipMode.Omit, "20120229 20160229 20200229 20240229 20280229 20320229")]
+    public void Expand_Rfc7529GregorianLeapDay(SkipMode skip, string expected)
+    {
+        Assert.Equal(expected,
+            string.Join(' ',
+                ExpandToIsoStrings(
+                    new RecurrenceRule
+                        { Frequency = Frequency.Yearly, Scale = CalendarSystem.Gregorian, Skip = skip, Count = 6 },
+                    "20120229")));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void Expand_IslamicYearlyWithDayOffset_FollowsTheUsersReckoning(int dayOffset)
+    {
+        // The user's 1 Ramadan is the day whose display date (Umm al-Qura date + offset) is 1 Ramadan.
+        var ummAlQura = CalendarSystem.UmAlQura;
+        var calendar = new CalendarVariant(ummAlQura, dayOffset);
+        var start = new LocalDate(1448, 9, 1, ummAlQura).PlusDays(-dayOffset);
+
+        var dates = ExpandYearly(start,
+            new RecurrenceRule
+                { Frequency = Frequency.Yearly, Scale = CalendarSystem.UmAlQura, Count = 5, DayOffset = dayOffset });
+
+        Assert.Equal(
+            Enumerable.Range(1448, 5).Select(year => new LocalDate(year, 9, 1, ummAlQura)),
+            dates.Select(calendar.DisplayDate));
     }
 
     [Fact]
-    public void ExpandRule_Skips29thWhenSkipModeIsOmit()
+    public void Expand_UmmAlQura_BeyondTheCalendarsRange_ReturnsNothingInsteadOfThrowing()
     {
-        var rule = new RecurrenceRule { Frequency = Frequency.Monthly, Interval = 1, ByMonthDay = [29] };
-        var firstDate = new LocalDate(2027, 1, 29);
-        var stopAfter = new LocalDate(2027, 4, 30);
-
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
-
-        List<LocalDate> expected =
-        [
-            new(2027, 1, 29),
-            // no 2/29 in 2027
-            new(2027, 3, 29),
-            new(2027, 4, 29)
-        ];
-        Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void ExpandRule_Shifts29thWhenSkipModeIsForward()
-    {
-        var rule = new RecurrenceRule
+        var start = new LocalDate(1448, 9, 1, CalendarSystem.UmAlQura);
+        var primary = new AllDayEvent("Ramadan", "", start, start)
         {
-            Frequency = Frequency.Monthly,
-            Interval = 1,
-            ByMonthDay = [29],
-            Skip = SkipMode.Forward,
-            Scale = CalendarSystem.Gregorian
+            Recurrence = new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.UmAlQura }
         };
-        var firstDate = new LocalDate(2027, 1, 29);
-        var stopAfter = new LocalDate(2027, 4, 30);
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
-
-        List<LocalDate> expected =
-        [
-            new(2027, 1, 29),
-            new(2027, 3, 1),
-            new(2027, 3, 29),
-            new(2027, 4, 29)
-        ];
-        Assert.Equal(expected, result);
+        Assert.Empty(RecurrenceExpander.Expand(primary, new LocalDate(2300, 1, 1), new LocalDate(2300, 12, 31)));
     }
 
     [Fact]
-    public void ExpandRule_Shifts29thWhenSkipModeIsBackward()
+    public void Expand_Islamic30thOfEveryMonth()
     {
-        var rule = new RecurrenceRule
+        // In the tabular Islamic calendar, odd months have 30 days and even months 29 (except month 12 in leap years).
+        var islamic = CalendarSystem.IslamicBcl;
+        var start = new LocalDate(1448, 1, 30, islamic);
+
+        var backward = ExpandYearly(start, new RecurrenceRule
         {
-            Frequency = Frequency.Monthly,
-            Interval = 1,
-            ByMonthDay = [29],
-            Skip = SkipMode.Backward,
-            Scale = CalendarSystem.Gregorian
-        };
-        var firstDate = new LocalDate(2027, 1, 29);
-        var stopAfter = new LocalDate(2027, 4, 30);
+            Frequency = Frequency.Monthly, Scale = CalendarSystem.IslamicBcl, ByMonthDay =
+                [30],
+            Skip = SkipMode.Backward, Count = 12
+        });
+        Assert.Equal(
+            Enumerable.Range(1, 12).Select(month => new LocalDate(1448, month, month % 2 == 1 ? 30 : 29, islamic)),
+            backward);
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
-
-        List<LocalDate> expected =
-        [
-            new(2027, 1, 29),
-            new(2027, 2, 28),
-            new(2027, 3, 29),
-            new(2027, 4, 29)
-        ];
-        Assert.Equal(expected, result);
+        var omit = ExpandYearly(start, new RecurrenceRule
+        {
+            Frequency = Frequency.Monthly, Scale = CalendarSystem.IslamicBcl, ByMonthDay = [30], Count = 6
+        });
+        Assert.Equal([1, 3, 5, 7, 9, 11], omit.Select(date => date.Month));
     }
 
     [Fact]
-    public void ExpandRule_ComplexExpressionGregorian()
+    public void Expand_PersianLeapDay()
     {
-        // US Election Day (first Tuesday after November 1st) every 4 years
-        var rule = new RecurrenceRule
-        {
-            Frequency = Frequency.Yearly,
-            Interval = 4,
-            ByMonth = [new RScaleMonth(11)],
-            ByDay = [new WeekdayNum(IsoDayOfWeek.Tuesday)],
-            ByMonthDay = [2, 3, 4, 5, 6, 7, 8],
-            Scale = CalendarSystem.Gregorian
-        };
-        var firstDate = new LocalDate(2024, 11, 5);
-        var stopAfter = new LocalDate(2040, 11, 30);
+        var persian = CalendarSystem.PersianAstronomical;
+        var firstYear = Enumerable.Range(1400, 10).First(year => persian.GetDaysInMonth(year, 12) == 30);
+        var expected = Enumerable.Range(firstYear, 8)
+            .Select(year => new LocalDate(year, 12, persian.GetDaysInMonth(year, 12), persian));
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
-
-        List<LocalDate> expected =
-        [
-            new(2024, 11, 5),
-            new(2028, 11, 7),
-            new(2032, 11, 2),
-            new(2036, 11, 4),
-            new(2040, 11, 6)
-        ];
-        Assert.Equal(expected, result);
+        Assert.Equal(expected,
+            ExpandYearly(new LocalDate(firstYear, 12, 30, persian),
+                new RecurrenceRule
+                {
+                    Frequency = Frequency.Yearly, Scale = CalendarSystem.PersianAstronomical, Skip = SkipMode.Backward,
+                    Count = 8
+                }));
     }
 
     [Fact]
-    public void ExpandRule_SkipLeapMonth_Omit()
+    public void Expand_MultiDayAllDayEvent_KeepsLength()
     {
-        // Purim Katan - 14th of Adar I in leap years in the Hebrew calendar; skipped in common years
-        var rule = new RecurrenceRule
+        var primary = new AllDayEvent("Trip", "", new LocalDate(2026, 1, 30), new LocalDate(2026, 2, 1))
         {
-            Frequency = Frequency.Yearly,
-            Interval = 1,
-            ByMonth = [new RScaleMonth(5, IsLeap: true)],  // equivalent to "5L" in RRULE format
-            ByMonthDay = [14],
-            Skip = SkipMode.Omit,
-            Scale = CalendarSystem.HebrewCivil
+            Recurrence = new RecurrenceRule { Frequency = Frequency.Monthly, Count = 3 }
         };
-        var firstDate = new LocalDate(5782, 6, 14, CalendarSystem.HebrewCivil);
-        var stopAfter = new LocalDate(5790, 6, 14, CalendarSystem.HebrewCivil);
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
+        // The March occurrence starts before the range but is still visible in it.
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 4, 1), new LocalDate(2026, 4, 15))
+            .ToList();
 
-        List<LocalDate> expected =
-        [
-            new(2022, 2, 15),
-            new(2024, 2, 23),
-            new(2027, 2, 21),
-            new(2030, 2, 17),
-        ];
-        Assert.Equal(expected, result);
+        var march = Assert.Single(occurrences);
+        Assert.Equal(new LocalDate(2026, 3, 30), march.StartDate);
+        Assert.Equal(new LocalDate(2026, 4, 1), march.EndDate);
     }
 
     [Fact]
-    public void ExpandRule_SkipLeapMonth_Forward()
+    public void Expand_TimedEvent_KeepsWallClockTimeAcrossDst()
     {
-        // My birthday is in the leap month :) but alas, I age every year
-        var rule = new RecurrenceRule
-        {
-            Frequency = Frequency.Yearly,
-            Interval = 1,
-            ByMonth = [new RScaleMonth(5, IsLeap: true)],
-            ByMonthDay = [7],
-            Skip = SkipMode.Forward,
-            Scale = CalendarSystem.HebrewCivil
-        };
-        var firstDate = new LocalDate(5757, 6, 7, CalendarSystem.HebrewCivil);
-        var stopAfter = new LocalDate(5766, 6, 7, CalendarSystem.HebrewCivil);
+        var primary = WeeklyNineAm(new RecurrenceRule { Frequency = Frequency.Weekly, Count = 3 });
 
-        var result = RecurrenceExpander.ExpandRule(rule, firstDate, stopAfter).ToList();
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 10, 1), new LocalDate(2026, 11, 30))
+            .ToList();
 
-        List<LocalDate> expected =
-        [
-            new(1997, 2, 14),
-            new(1998, 3, 5),
-            new(1999, 2, 23),
-            new(2000, 2, 13),
-            new(2001, 3, 2),
-            new(2002, 2, 19),
-            new(2003, 2, 9),
-            new(2004, 2, 29),
-            new(2005, 2, 16),
-            new(2006, 3, 7)
-        ];
-        Assert.Equal(expected, result);
+        Assert.Equal(3, occurrences.Count);
+        Assert.All(occurrences, evt => Assert.Equal(new LocalTime(9, 0), evt.StartTime.TimeOfDay));
+        Assert.All(occurrences,
+            evt => Assert.Equal(Duration.FromHours(1), evt.EndTime.ToInstant() - evt.StartTime.ToInstant()));
+        // DST ends on 2026-11-01, so the second occurrence is 7 days and 1 hour after the first.
+        Assert.Equal(Duration.FromDays(7) + Duration.FromHours(1),
+            occurrences[1].StartInstant - occurrences[0].StartInstant);
     }
+
+    [Fact]
+    public void Expand_TimedEvent_UntilIncludesInstantExactlyAtUntil()
+    {
+        var primary = WeeklyNineAm(new RecurrenceRule
+        {
+            Frequency = Frequency.Weekly, Until = new RecurrenceUntil.Moment(Instant.FromUtc(2026, 11, 02, 14, 0, 0))
+        });
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 10, 1), new LocalDate(2026, 12, 31));
+        Assert.Equal(2, occurrences.Count());
+    }
+
+    [Fact]
+    public void Expand_TimedEvent_UntilExcludesInstantAfterUntil()
+    {
+        var primary = WeeklyNineAm(new RecurrenceRule
+        {
+            Frequency = Frequency.Weekly, Until = new RecurrenceUntil.Moment(Instant.FromUtc(2026, 11, 02, 13, 59, 59))
+        });
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 10, 1), new LocalDate(2026, 12, 31));
+        Assert.Single(occurrences);
+    }
+
+    [Fact]
+    public void Expand_OnlyReturnsOccurrencesNearTheRange()
+    {
+        var primary = new AllDayEvent("Daily", "", new LocalDate(2000, 1, 1), new LocalDate(2000, 1, 1))
+        {
+            Recurrence = new RecurrenceRule { Frequency = Frequency.Daily }
+        };
+
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 9, 13), new LocalDate(2026, 9, 19))
+            .ToList();
+
+        Assert.InRange(occurrences.Count, 7, 7 + 4);
+        Assert.All(occurrences,
+            evt => Assert.InRange(evt.StartDate, new LocalDate(2026, 9, 11), new LocalDate(2026, 9, 21)));
+    }
+
+    private static TimedEvent WeeklyNineAm(RecurrenceRule rule) => new(
+        "Standup", "",
+        new LocalDateTime(2026, 10, 26, 9, 0).InZoneLeniently(EasternTime),
+        new LocalDateTime(2026, 10, 26, 10, 0).InZoneLeniently(EasternTime))
+    {
+        Recurrence = rule
+    };
+
+    /// <summary>
+    /// Expands a COUNT- or UNTIL-bounded rule over the next 100 years (Umm al-Qura ends around 2174 CE),
+    /// returning dates in the start date's calendar.
+    /// </summary>
+    private static List<LocalDate> ExpandYearly(LocalDate start, RecurrenceRule rule)
+    {
+        var primary = new AllDayEvent("Event", "", start, start)
+        {
+            Recurrence = rule
+        };
+        return RecurrenceExpander.Expand(primary, start, start.WithCalendar(CalendarSystem.Iso).PlusYears(100))
+            .Select(evt => evt.StartDate)
+            .Where(date => date >= start)
+            .OrderBy(date => date)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Returns strings corresponding to recurrence dates starting at the given start date following the given rule.
+    /// Note that ISO here refers to the ISO calendar system (equivalent to the Gregorian calendar),
+    /// not the ISO date format.
+    /// </summary>
+    private static List<string> ExpandToIsoStrings(RecurrenceRule rule, string start) =>
+        ExpandYearly(BasicIsoDate.Parse(start).Value.WithCalendar(CalendarSystem.Gregorian), rule)
+            .Select(date => BasicIsoDate.Format(date.WithCalendar(CalendarSystem.Iso)))
+            .ToList();
 }
