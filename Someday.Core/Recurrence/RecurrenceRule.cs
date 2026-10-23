@@ -53,7 +53,11 @@ public sealed record RecurrenceRule
     /// The calendar the rule is evaluated in, or null for a plain RFC 5545 rule (which is evaluated in the
     /// Gregorian calendar and written without RSCALE).
     /// </summary>
-    public CalendarSystem? Scale { get; init; }
+    public CalendarSystem? Scale
+    {
+        get;
+        init => field = value is null ? null : RScale.Normalize(value);
+    }
 
     /// <summary>Only allowed when Scale is set (RFC 7529 forbids SKIP without RSCALE).</summary>
     public SkipMode Skip { get; init; } = SkipMode.Omit;
