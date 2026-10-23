@@ -1,4 +1,5 @@
 using NodaTime;
+using Someday.Core.Recurrence;
 
 namespace Someday.Core.EventTypes;
 
@@ -10,4 +11,10 @@ public record TimedEvent(
 ) : IEvent
 {
     public Instant StartInstant => StartTime.ToInstant();
+
+    /// <summary>
+    /// If null, this event is not recurring.
+    /// Otherwise, this event is the first occurrence of the series; use RecurrenceExpander to get the rest.
+    /// </summary>
+    public RecurrenceRule? Recurrence { get; init; }
 }

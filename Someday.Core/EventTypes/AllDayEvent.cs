@@ -1,4 +1,5 @@
 using NodaTime;
+using Someday.Core.Recurrence;
 
 namespace Someday.Core.EventTypes;
 
@@ -14,4 +15,10 @@ public record AllDayEvent(
     /// Used only for sorting; not useful in any context where time zone is relevant.
     /// </summary>
     public Instant StartInstant => StartDate.AtStartOfDayInZone(DateTimeZone.Utc).ToInstant();
+
+    /// <summary>
+    /// If null, this event is not recurring.
+    /// Otherwise, this event is the first occurrence of the series; use RecurrenceExpander to get the rest.
+    /// </summary>
+    public RecurrenceRule? Recurrence { get; init; }
 }
