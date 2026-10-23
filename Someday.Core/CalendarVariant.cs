@@ -20,7 +20,7 @@ namespace Someday.Core;
 /// </remarks>
 public sealed record CalendarVariant
 {
-    private const int MaxDayOffset = 2;
+    public const int MaxDayOffset = 2;
 
     public static readonly CalendarVariant Gregorian = new(CalendarSystem.Gregorian);
     public static readonly CalendarVariant Hebrew = new(CalendarSystem.HebrewCivil);
@@ -65,5 +65,5 @@ public sealed record CalendarVariant
     /// </remarks>
     public LocalDate DisplayDate(LocalDate date) => date.WithCalendar(System).PlusDays(DayOffset);
 
-    private static bool IsIslamic(CalendarSystem system) => system.Eras.Contains(Era.AnnoHegirae);
+    public static bool IsIslamic(CalendarSystem system) => system.Eras.Contains(Era.AnnoHegirae);
 }

@@ -39,4 +39,13 @@ public class CalendarVariantTest
         Assert.Equal(CalendarVariant.IslamicUmmAlQura, new CalendarVariant(CalendarSystem.UmAlQura));
         Assert.NotEqual(CalendarVariant.IslamicUmmAlQura, new CalendarVariant(CalendarSystem.UmAlQura, dayOffset: -1));
     }
+
+    [Fact]
+    public void IsIslamic()
+    {
+        Assert.True(CalendarVariant.IsIslamic(CalendarSystem.UmAlQura));
+        Assert.True(CalendarVariant.IsIslamic(CalendarSystem.IslamicBcl));
+        Assert.False(CalendarVariant.IsIslamic(CalendarSystem.HebrewCivil));
+        Assert.False(CalendarVariant.IsIslamic(CalendarSystem.Julian));
+    }
 }

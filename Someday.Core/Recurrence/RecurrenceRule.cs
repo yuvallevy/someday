@@ -64,6 +64,45 @@ public sealed record RecurrenceRule
     /// </summary>
     public int DayOffset { get; init; }
 
+    /// <summary>The calendar to evaluate the rule in. Defaults to Gregorian.</summary>
+    public CalendarSystem EffectiveScale => Scale ?? CalendarSystem.Gregorian;
+
+    /// <summary>
+    /// Throws a FormatException if the rule breaks one of the RFC 5545 / RFC 7529 constraints.
+    /// </summary>
+    public void Validate()
+    {
+        if (Interval < 1) Fail("INTERVAL must be positive.");
+        if (Count is < 1) Fail("COUNT must be positive.");
+        if (Count is not null && Until is not null) Fail("COUNT and UNTIL cannot both be specified.");
+        if (Skip != SkipMode.Omit && Scale is null) Fail("SKIP requires RSCALE.");
+        if (DayOffset != 0 && !CalendarVariant.IsIslamic(EffectiveScale)) Fail("A day offset requires an Islamic RSCALE.");
+        if (Math.Abs(DayOffset) > CalendarVariant.MaxDayOffset) Fail($"Day offset '{DayOffset}' is out of range.");
+
+        foreach (var month in ByMonth)
+            if (!RScale.IsValidMonth(EffectiveScale, month))
+                Fail($"BYMONTH value '{month}' does not exist in {EffectiveScale}.");
+
+        foreach (var day in ByMonthDay)
+            if (day is 0 or < -31 or > 31) Fail($"BYMONTHDAY value '{day}' is out of range.");
+
+        foreach (var position in BySetPos)
+            if (position is 0 or < -366 or > 366) Fail($"BYSETPOS value '{position}' is out of range.");
+
+        foreach (var weekday in ByDay)
+        {
+            if (weekday.Ordinal is not { } ordinal) continue;
+            if (Frequency is not (Frequency.Monthly or Frequency.Yearly))
+                Fail("BYDAY ordinals are only allowed with FREQ=MONTHLY or FREQ=YEARLY.");
+            if (ordinal is 0 or < -53 or > 53) Fail($"BYDAY ordinal '{ordinal}' is out of range.");
+        }
+
+        if (Frequency == Frequency.Weekly && ByMonthDay.Count > 0) Fail("BYMONTHDAY is not allowed with FREQ=WEEKLY.");
+        return;
+
+        static void Fail(string message) => throw new FormatException(message);
+    }
+
     // Records compare collections by reference. Rules need structural comparison the whole way down
     public bool Equals(RecurrenceRule? other) =>
         other is not null &&
