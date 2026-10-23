@@ -58,6 +58,12 @@ public sealed record RecurrenceRule
     /// <summary>Only allowed when Scale is set (RFC 7529 forbids SKIP without RSCALE).</summary>
     public SkipMode Skip { get; init; } = SkipMode.Omit;
 
+    /// <summary>
+    /// The Islamic day adjustment the rule is evaluated with (see CalendarVariant.DayOffset), so that "every 1 Ramadan"
+    /// follows the user's reckoning rather than the calculated calendar. Only allowed with an Islamic Scale.
+    /// </summary>
+    public int DayOffset { get; init; }
+
     // Records compare collections by reference. Rules need structural comparison the whole way down
     public bool Equals(RecurrenceRule? other) =>
         other is not null &&
@@ -71,7 +77,8 @@ public sealed record RecurrenceRule
         BySetPos.SequenceEqual(other.BySetPos) &&
         WeekStart == other.WeekStart &&
         Scale == other.Scale &&
-        Skip == other.Skip;
+        Skip == other.Skip &&
+        DayOffset == other.DayOffset;
 
-    public override int GetHashCode() => HashCode.Combine(Frequency, Interval, Count, Until, Scale, Skip);
+    public override int GetHashCode() => HashCode.Combine(Frequency, Interval, Count, Until, Scale, Skip, DayOffset);
 }

@@ -63,6 +63,27 @@ public class CalendarMonthTest
         Assert.Equal("Elul 5786 – Tishri 5787", CalendarMonth.RangeCaption(start, end));
     }
 
+    [Fact]
+    public void MonthName_AllIslamicCalendars()
+    {
+        Assert.Equal("Ramadan", CalendarMonth.MonthName(new LocalDate(1448, 9, 1, CalendarSystem.UmAlQura)));
+        Assert.Equal("Ramadan", CalendarMonth.MonthName(new LocalDate(1448, 9, 1, CalendarVariant.IslamicTabular.System)));
+        Assert.Equal("Ramadan", CalendarMonth.MonthName(new LocalDate(1448, 9, 1, CalendarSystem.IslamicBcl)));
+    }
+
+    [Fact]
+    public void RangeCaption_IslamicWithDayOffset()
+    {
+        // With an offset of -1, Umm al-Qura's 1 Ramadan is still in Sha'ban for the user, and their 1 Ramadan is the next day.
+        var calendar = new CalendarVariant(CalendarSystem.UmAlQura, dayOffset: -1);
+        var ummAlQuraFirstOfRamadan = new LocalDate(1448, 9, 1, CalendarSystem.UmAlQura);
+
+        Assert.Equal("Shaʽban 1448", CalendarMonth.RangeCaption(
+            calendar.DisplayDate(ummAlQuraFirstOfRamadan), calendar.DisplayDate(ummAlQuraFirstOfRamadan)));
+        Assert.Equal(new LocalDate(1448, 9, 1, CalendarSystem.UmAlQura),
+            calendar.DisplayDate(ummAlQuraFirstOfRamadan.PlusDays(1)));
+    }
+
     private static LocalDate Gregorian(int year, int month, int day) => new(year, month, day, CalendarSystem.Gregorian);
 
     private static LocalDate Hebrew(int year, int month, int day) => new(year, month, day, CalendarSystem.HebrewCivil);
