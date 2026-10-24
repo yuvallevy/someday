@@ -187,6 +187,52 @@ public class RecurrenceExpanderTest
     }
 
     [Fact]
+    public void Expand_AllDayEvent_AppliesExdatesAndOverrides()
+    {
+        var start = new LocalDate(2026, 9, 1);
+        var moved = new AllDayEvent("Moved", "", new LocalDate(2026, 9, 9), new LocalDate(2026, 9, 9));
+        var primary = new AllDayEvent("Weekly", "", start, start)
+        {
+            Recurrence = new Recurrence<AllDayEvent>(
+                new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Weekly, Count = 6 }, [new LocalDate(2026, 9, 3)], [new LocalDate(2026, 9, 29)]),
+                new Dictionary<LocalDate, AllDayEvent>
+                {
+                    [new LocalDate(2026, 9, 8)] = moved,
+                    [new LocalDate(2026, 9, 15)] = null,
+                })
+        };
+
+        var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 9, 1), new LocalDate(2026, 10, 31))
+            .OrderBy(evt => evt.StartDate)
+            .ToList();
+
+        Assert.Equal(
+            ["20260901", "20260903", "20260909", "20260922", "20261006"],
+            occurrences.Select(evt => BasicIsoDate.Format(evt.StartDate)));
+        Assert.Equal("Moved", occurrences[2].Name);
+        Assert.All(occurrences, evt => Assert.Null(evt.Recurrence));
+    }
+
+    [Fact]
+    public void Expand_SetWithoutRule_UsesFirstDateAndExtraDates()
+    {
+        var start = new LocalDate(2026, 9, 1);
+        var master = new AllDayEvent("Explicit dates", "", start, start)
+        {
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(
+                null,
+                [new LocalDate(2026, 9, 17), new LocalDate(2026, 10, 2), new LocalDate(2026, 10, 20)],
+                [new LocalDate(2026, 10, 2)]))
+        };
+
+        var occurrences = RecurrenceExpander.Expand(master, new LocalDate(2026, 9, 1), new LocalDate(2026, 10, 31));
+
+        Assert.Equal(
+            ["20260901", "20260917", "20261020"],
+            occurrences.Select(evt => BasicIsoDate.Format(evt.StartDate)).Order());
+    }
+
+    [Fact]
     public void Expand_MultiDayAllDayEvent_KeepsLength()
     {
         var primary = new AllDayEvent("Trip", "", new LocalDate(2026, 1, 30), new LocalDate(2026, 2, 1))
