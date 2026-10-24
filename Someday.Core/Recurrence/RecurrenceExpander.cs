@@ -13,8 +13,22 @@ namespace Someday.Core.Recurrence;
 public static class RecurrenceExpander
 {
     /// <summary>
-    /// Returns the occurrences of the given all-day event that might be visible between the given dates.
-    /// A one-off event is returned as-is.
+    /// Returns the occurrences of the given event that might be visible between the given dates.
+    /// A one-off event is returned as-is. The returned occurrences are never recurring themselves.
+    /// </summary>
+    /// <remarks>
+    /// Occurrences close to either end of the range may fall just outside it once converted to the viewer's
+    /// time zone, so callers should still filter the results.
+    /// </remarks>
+    public static IEnumerable<IEvent> Expand(IEvent evt, LocalDate fromInclusive, LocalDate toInclusive) => evt switch
+    {
+        AllDayEvent allDayEvent => Expand(allDayEvent, fromInclusive, toInclusive),
+        TimedEvent timedEvent => Expand(timedEvent, fromInclusive, toInclusive),
+        _ => [evt]
+    };
+
+    /// <summary>
+    /// Same as Expand(IEvent, LocalDate, LocalDate), for a known event type.
     /// </summary>
     /// <remarks>UNTIL is handled here, not in ExpandRule.</remarks>
     public static IEnumerable<AllDayEvent> Expand(AllDayEvent primary, LocalDate fromInclusive, LocalDate toInclusive)
@@ -32,7 +46,12 @@ public static class RecurrenceExpander
             .Select(date => date.WithCalendar(calendar))
             .Select(date => primary with { StartDate = date, EndDate = date.PlusDays(lengthInDays), Recurrence = null });
 
-        return occurrences;
+        var overrides = recurrence.Overrides.Values
+            .OfType<AllDayEvent>()
+            .Where(evt => window.Overlaps(evt.StartDate, evt.EndDate))
+            .Select(evt => evt with { Recurrence = null });
+
+        return occurrences.Concat(overrides);
 
         // Determines if the given date is past the recurrence's UNTIL limit.
         static bool IsPastUntil(LocalDate date, RecurrenceUntil until) => until switch
@@ -44,8 +63,7 @@ public static class RecurrenceExpander
     }
 
     /// <summary>
-    /// Returns the occurrences of the given timed event that might be visible between the given dates.
-    /// A one-off event is returned as-is.
+    /// Same as Expand(IEvent, LocalDate, LocalDate), for a known event type.
     /// </summary>
     /// <remarks>UNTIL is handled here, not in ExpandRule.</remarks>
     public static IEnumerable<TimedEvent> Expand(TimedEvent primary, LocalDate fromInclusive, LocalDate toInclusive)
@@ -68,7 +86,12 @@ public static class RecurrenceExpander
                 Recurrence = null
             });
 
-        return occurrences;
+        var overrides = recurrence.Overrides.Values
+            .OfType<TimedEvent>()
+            .Where(evt => window.Overlaps(evt.StartTime.Date, evt.EndTime.Date))
+            .Select(evt => evt with { Recurrence = null });
+
+        return occurrences.Concat(overrides);
 
         // Occurrences keep the primary event's wall-clock time, so a 9:00 meeting stays at 9:00 across DST changes.
         ZonedDateTime StartOn(LocalDate date) =>
@@ -84,27 +107,40 @@ public static class RecurrenceExpander
     }
 
     /// <summary>
-    /// Returns the start dates (in the ISO calendar) of the occurrences in the window, in order.
+    /// Returns the start dates (in the ISO calendar) of the occurrences in the window that haven't been excluded
+    /// or overridden, in order.
     /// </summary>
-    private static IEnumerable<LocalDate> OccurrenceDates(
-        RecurrenceRule recurrenceRule,
+    private static IEnumerable<LocalDate> OccurrenceDates<TEvent>(
+        Recurrence<TEvent> recurrence,
         LocalDate firstDate,  // aww~ :3
         DateWindow dateWindow,
         Func<LocalDate, RecurrenceUntil, bool> isPastUntil)
+        where TEvent : class, IEvent
     {
+        var set = recurrence.Set;
         var dates = new SortedSet<LocalDate>();
 
         // The event's own start date is always the first occurrence, even with no rules.
         firstDate = firstDate.WithCalendar(CalendarSystem.Iso);
         if (dateWindow.Contains(firstDate)) dates.Add(firstDate);
 
-        foreach (var date in ExpandRule(recurrenceRule, firstDate, dateWindow.End))
+        if (set.Rule is { } rule)
         {
-            if (date > dateWindow.End || recurrenceRule.Until is { } until && isPastUntil(date, until)) break;
-            if (dateWindow.Contains(date)) dates.Add(date);
+            foreach (var date in ExpandRule(rule, firstDate, dateWindow.End))
+            {
+                if (date > dateWindow.End || rule.Until is { } until && isPastUntil(date, until)) break;
+                if (dateWindow.Contains(date)) dates.Add(date);
+            }
         }
 
-        return dates;
+        foreach (var date in set.ExtraDates.Select(date => date.WithCalendar(CalendarSystem.Iso)))
+            if (dateWindow.Contains(date)) dates.Add(date);
+
+        var excluded = set.ExcludedDates
+            .Concat(recurrence.Overrides.Keys)
+            .Select(date => date.WithCalendar(CalendarSystem.Iso))
+            .ToHashSet();
+        return dates.Where(date => !excluded.Contains(date));
     }
 
     /// <summary>
@@ -374,5 +410,9 @@ public static class RecurrenceExpander
             toInclusive.WithCalendar(CalendarSystem.Iso));
 
         public bool Contains(LocalDate isoDate) => isoDate >= Start && isoDate <= End;
+
+        public bool Overlaps(LocalDate eventStart, LocalDate eventEnd) =>
+            eventStart.WithCalendar(CalendarSystem.Iso) <= End &&
+            eventEnd.WithCalendar(CalendarSystem.Iso) >= Start;
     }
 }

@@ -139,7 +139,7 @@ public class RecurrenceExpanderTest
         var start = new LocalDate(1448, 9, 1, CalendarSystem.UmAlQura);
         var primary = new AllDayEvent("Ramadan", "", start, start)
         {
-            Recurrence = new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.UmAlQura }
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.UmAlQura }))
         };
 
         Assert.Empty(RecurrenceExpander.Expand(primary, new LocalDate(2300, 1, 1), new LocalDate(2300, 12, 31)));
@@ -191,7 +191,7 @@ public class RecurrenceExpanderTest
     {
         var primary = new AllDayEvent("Trip", "", new LocalDate(2026, 1, 30), new LocalDate(2026, 2, 1))
         {
-            Recurrence = new RecurrenceRule { Frequency = Frequency.Monthly, Count = 3 }
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Monthly, Count = 3 }))
         };
 
         // The March occurrence starts before the range but is still visible in it.
@@ -247,7 +247,7 @@ public class RecurrenceExpanderTest
     {
         var primary = new AllDayEvent("Daily", "", new LocalDate(2000, 1, 1), new LocalDate(2000, 1, 1))
         {
-            Recurrence = new RecurrenceRule { Frequency = Frequency.Daily }
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Daily }))
         };
 
         var occurrences = RecurrenceExpander.Expand(primary, new LocalDate(2026, 9, 13), new LocalDate(2026, 9, 19))
@@ -263,7 +263,7 @@ public class RecurrenceExpanderTest
         new LocalDateTime(2026, 10, 26, 9, 0).InZoneLeniently(EasternTime),
         new LocalDateTime(2026, 10, 26, 10, 0).InZoneLeniently(EasternTime))
     {
-        Recurrence = rule
+        Recurrence = new Recurrence<TimedEvent>(new RecurrenceSet(rule))
     };
 
     /// <summary>
@@ -274,7 +274,7 @@ public class RecurrenceExpanderTest
     {
         var primary = new AllDayEvent("Event", "", start, start)
         {
-            Recurrence = rule
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(rule))
         };
         return RecurrenceExpander.Expand(primary, start, start.WithCalendar(CalendarSystem.Iso).PlusYears(100))
             .Select(evt => evt.StartDate)
