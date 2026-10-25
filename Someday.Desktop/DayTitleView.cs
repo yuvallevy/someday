@@ -1,5 +1,6 @@
 using Eto.Forms;
 using NodaTime;
+using Someday.Core;
 
 namespace Someday.Desktop;
 
@@ -27,7 +28,10 @@ internal sealed class DayTitleView : StackLayout
         }
     }
 
-    public CalendarSystem? Calendar
+    /// <summary>
+    /// The calendar to label the date in. Only matters for its day offset, since Date is already in its calendar system.
+    /// </summary>
+    public CalendarVariant? Calendar
     {
         get;
         set
@@ -40,7 +44,7 @@ internal sealed class DayTitleView : StackLayout
     private void UpdateLabels()
     {
         _weekdayLabel.Text = Date.DayOfWeek.ToString();
-        if (Calendar != null) _dayLabel.Text = Date.WithCalendar(Calendar).Day.ToString();
+        _dayLabel.Text = (Calendar?.DisplayDate(Date) ?? Date).Day.ToString();
     }
 
     public DayTitleView()

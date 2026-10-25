@@ -70,9 +70,9 @@ public sealed class DaySpanView : Panel
     }
 
     /// <summary>
-    /// The calendar the day titles are labeled in. StartDate must already be in it.
+    /// The calendar the day titles are labeled in. StartDate must already be in its calendar system.
     /// </summary>
-    public CalendarSystem? Calendar
+    public CalendarVariant? Calendar
     {
         get;
         set

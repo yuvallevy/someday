@@ -35,9 +35,9 @@ internal sealed class CalendarHeaderView : Panel
     }
 
     /// <summary>
-    /// The calendar currently displayed. VisibleDateRange must be in it.
+    /// The calendar currently displayed. VisibleDateRange must be in its calendar system.
     /// </summary>
-    public CalendarSystem? Calendar
+    public CalendarVariant? Calendar
     {
         get;
         set
@@ -52,7 +52,7 @@ internal sealed class CalendarHeaderView : Panel
     /// The calendars the user can switch between.
     /// Each one other than the currently selected one gets a link to switch to it.
     /// </summary>
-    public IReadOnlyList<CalendarSystem>? AvailableCalendars
+    public IReadOnlyList<CalendarVariant>? AvailableCalendars
     {
         get;
         set
@@ -70,7 +70,7 @@ internal sealed class CalendarHeaderView : Panel
     public event EventHandler? TodayClicked;
     public event EventHandler? PreviousClicked;
     public event EventHandler? NextClicked;
-    public event EventHandler<CalendarSystem>? CalendarSelected;
+    public event EventHandler<CalendarVariant>? CalendarSelected;
 
     private readonly StackLayout _alternativesLayout = new()
     {
@@ -121,7 +121,7 @@ internal sealed class CalendarHeaderView : Panel
             _alternativesLayout.Items.Add(link);
         }
 
-        string Caption(CalendarSystem calendar) =>
-            CalendarMonth.RangeCaption(start.WithCalendar(calendar), end.WithCalendar(calendar));
+        string Caption(CalendarVariant calendar) =>
+            CalendarMonth.RangeCaption(calendar.DisplayDate(start), calendar.DisplayDate(end));
     }
 }

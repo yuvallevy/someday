@@ -53,10 +53,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// The calendar system all displayed dates are expressed in.
     /// Changing it converts FocusDate (and therefore StartDate) into the new calendar, which is how it reaches the views:
     /// everything downstream reads the calendar off the dates it is given.
-    /// Should be one of AvailableCalendars (not enforced).
+    /// The day offset of Islamic calendars can't travel on a LocalDate, so views that show date labels also bind to
+    /// this directly, and use CalendarVariant.DisplayDate.
     /// </summary>
     // TODO: load from user preferences
-    public CalendarSystem CalendarSystem
+    public CalendarVariant Calendar
     {
         get;
         set
@@ -64,15 +65,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (field == value) return;
             field = value;
             OnPropertyChanged();
-            FocusDate = FocusDate.WithCalendar(value);
+            FocusDate = FocusDate.WithCalendar(value.System);
         }
-    } = CalendarSystem.Gregorian;
+    } = CalendarVariant.Gregorian;
 
     /// <summary>
     /// The calendar systems the user has enabled and can switch CalendarSystem between. Should contain CalendarSystem.
     /// </summary>
     // TODO: load from user preferences
-    public IReadOnlyList<CalendarSystem> AvailableCalendars
+    public IReadOnlyList<CalendarVariant> AvailableCalendars
     {
         get;
         set
@@ -80,19 +81,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             field = value;
             OnPropertyChanged();
         }
-    } = [CalendarSystem.Gregorian, CalendarSystem.HebrewCivil];
+    } = [CalendarVariant.Gregorian, CalendarVariant.Hebrew];
 
     /// <summary>
     /// The date the user is looking at. The displayed week is the one containing this date.
     /// In the future this will be used similarly for month view, work-week view, and single-day view.
-    /// Always in CalendarSystem; a date in any other calendar is converted on assignment.
+    /// Always in Calendar.System; a date in any other calendar system is converted on assignment.
     /// </summary>
     public required LocalDate FocusDate
     {
         get;
         set
         {
-            value = value.WithCalendar(CalendarSystem);
+            value = value.WithCalendar(Calendar.System);
             if (field == value) return;
             var oldStartDate = StartDate;
             var oldVisibleDateRange = VisibleDateRange;
@@ -156,7 +157,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose() => Sync.Dispose();
 
     public override string ToString() =>
-        $"ViewModel: State = {Sync.State}, CalendarSystem = {CalendarSystem}, FocusDate = {FocusDate}, StartDate = {StartDate}";
+        $"ViewModel: State = {Sync.State}, Calendar = {Calendar}, FocusDate = {FocusDate}, StartDate = {StartDate}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
