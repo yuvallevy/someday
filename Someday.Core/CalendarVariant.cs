@@ -1,5 +1,6 @@
 using NodaTime;
 using NodaTime.Calendars;
+using Someday.Core.Recurrence;
 
 namespace Someday.Core;
 
@@ -34,8 +35,7 @@ public sealed record CalendarVariant
     /// <summary>
     /// The arithmetic (tabular) Islamic calendar with the civil (Friday) epoch, CLDR's "islamic-civil".
     /// </summary>
-    public static readonly CalendarVariant IslamicTabular =
-        new(CalendarSystem.GetIslamicCalendar(IslamicLeapYearPattern.Base16, IslamicEpoch.Civil));
+    public static readonly CalendarVariant IslamicTabular = new(RScale.IslamicCivil);
 
     public CalendarVariant(CalendarSystem system, int dayOffset = 0)
     {

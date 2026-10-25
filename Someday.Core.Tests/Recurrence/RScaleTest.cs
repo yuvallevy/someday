@@ -1,10 +1,41 @@
+using System;
 using NodaTime;
+using NodaTime.Calendars;
 using Someday.Core.Recurrence;
 
 namespace Someday.Core.Tests.Recurrence;
 
 public class RScaleTest
 {
+    [Fact]
+    public void NameOf_MapsCalendarsUsedByTheApp()
+    {
+        Assert.Equal("GREGORIAN", RScale.NameOf(CalendarSystem.Gregorian));
+        Assert.Equal("GREGORIAN", RScale.NameOf(CalendarSystem.Iso));
+        Assert.Equal("HEBREW", RScale.NameOf(CalendarSystem.HebrewCivil));
+        Assert.Equal("ISLAMIC-TBLA", RScale.NameOf(CalendarSystem.IslamicBcl));
+        Assert.Equal("ISLAMIC-UMALQURA", RScale.NameOf(CalendarSystem.UmAlQura));
+        Assert.Equal("ISLAMIC-CIVIL",
+            RScale.NameOf(CalendarSystem.GetIslamicCalendar(IslamicLeapYearPattern.Base16, IslamicEpoch.Civil)));
+        Assert.Equal("PERSIAN", RScale.NameOf(CalendarSystem.PersianAstronomical));
+    }
+
+    [Fact]
+    public void NameOf_UnsupportedCalendar_Throws()
+    {
+        Assert.Throws<NotSupportedException>(() => RScale.NameOf(CalendarSystem.Julian));
+        Assert.Throws<NotSupportedException>(() => RScale.NameOf(CalendarSystem.HebrewScriptural));
+    }
+
+    [Fact]
+    public void CalendarOf_IsCaseInsensitiveAndReturnsTheAppsVariants()
+    {
+        Assert.Equal(CalendarSystem.HebrewCivil, RScale.CalendarOf("hebrew"));
+        Assert.Equal(CalendarSystem.IslamicBcl, RScale.CalendarOf("ISLAMIC-TBLA"));
+        Assert.Equal(CalendarSystem.PersianAstronomical, RScale.CalendarOf("Persian"));
+        Assert.Throws<NotSupportedException>(() => RScale.CalendarOf("CHINESE"));
+    }
+
     [Theory]
     // Common year 5786: Tishri (1) ... Shevat (5), Adar (6), Nisan (7) ... Elul (12)
     [InlineData(5786, 1, 1, false)]

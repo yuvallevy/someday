@@ -28,7 +28,7 @@ public abstract record RecurrenceUntil
 
 /// <summary>
 /// A single RRULE (RFC 5545 §3.3.10), with the RFC 7529 extensions for non-Gregorian calendars (RSCALE, leap months,
-/// SKIP).
+/// SKIP). Use RRuleParser and RRuleWriter to convert to and from the text form.
 /// </summary>
 /// <remarks>
 /// Only the parts that make sense for a calendar app are supported: sub-daily frequencies, BYWEEKNO, BYYEARDAY,
@@ -66,6 +66,10 @@ public sealed record RecurrenceRule
     /// The Islamic day adjustment the rule is evaluated with (see CalendarVariant.DayOffset), so that "every 1 Ramadan"
     /// follows the user's reckoning rather than the calculated calendar. Only allowed with an Islamic Scale.
     /// </summary>
+    /// <remarks>
+    /// This is not part of RFC 5545 or RFC 7529. RRuleWriter writes it as the Someday-specific "X-SOMEDAY-DAYOFFSET"
+    /// part, which only Someday can read; Islamic rules never go to Google Calendar as RRULEs anyway.
+    /// </remarks>
     public int DayOffset { get; init; }
 
     /// <summary>The calendar to evaluate the rule in. Defaults to Gregorian.</summary>
@@ -85,7 +89,7 @@ public sealed record RecurrenceRule
 
         foreach (var month in ByMonth)
             if (!RScale.IsValidMonth(EffectiveScale, month))
-                Fail($"BYMONTH value '{month}' does not exist in {EffectiveScale}.");
+                Fail($"BYMONTH value '{month}' does not exist in {RScale.NameOf(EffectiveScale)}.");
 
         foreach (var day in ByMonthDay)
             if (day is 0 or < -31 or > 31) Fail($"BYMONTHDAY value '{day}' is out of range.");
@@ -124,4 +128,6 @@ public sealed record RecurrenceRule
         DayOffset == other.DayOffset;
 
     public override int GetHashCode() => HashCode.Combine(Frequency, Interval, Count, Until, Scale, Skip, DayOffset);
+
+    public override string ToString() => RRuleWriter.Write(this);
 }
