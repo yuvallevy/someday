@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NodaTime;
 using Someday.Core.EventTypes;
+using Someday.Core.Recurrence;
 using Someday.Core.View;
 
 namespace Someday.Core.Tests.View;
@@ -74,6 +75,57 @@ public class CalendarViewContentTest
             new LocalDate(5787, 1, 4, CalendarSystem.HebrewCivil),
             new LocalDate(5787, 1, 4, CalendarSystem.HebrewCivil)
         )
+    ];
+
+    private readonly HashSet<IEvent> _mixedRecurringAndOneOffEvents =
+    [
+        new TimedEvent(
+            "One-Off Event 1",  // Outside the span
+            "Description of one-off event",
+            new LocalDateTime(2026, 8, 31, 10, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime),
+            new LocalDateTime(2026, 8, 31, 11, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime)
+        ),
+        new TimedEvent(
+            "One-Off Event 2",  // Inside the span
+            "Description of one-off event",
+            new LocalDateTime(2026, 9, 14, 10, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime),
+            new LocalDateTime(2026, 9, 14, 11, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime)
+        ),
+        new TimedEvent(
+            "Recurring Event",  // Starts outside the span but recurs weekly
+            "Description of recurring event",
+            new LocalDateTime(2026, 8, 31, 9, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime),
+            new LocalDateTime(2026, 8, 31, 10, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime)
+        )
+        {
+            Recurrence = new Recurrence<TimedEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Weekly, Count = 14 }))
+        },
+    ];
+
+    private readonly HashSet<IEvent> _mixedCalendarRecurringEvents =
+    [
+        // Alex celebrates their birthday every year on September 17th.
+        // Ofir celebrates their birthday every year on 4 Tishri.
+        // Their birthdays did not fall within the same week on the year they were born,
+        // but they do fall within the same week in 2026.
+        new AllDayEvent(
+            "Alex's birthday",
+            "",
+            new LocalDate(2001, 9, 17, CalendarSystem.Gregorian),
+            new LocalDate(2001, 9, 17, CalendarSystem.Gregorian)
+        )
+        {
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.Gregorian }))
+        },
+        new AllDayEvent(
+            "Ofir's birthday",
+            "",
+            new LocalDate(5761, 1, 4, CalendarSystem.HebrewCivil),  // Not in the current span in 2001, but within it in 2026
+            new LocalDate(5761, 1, 4, CalendarSystem.HebrewCivil)
+        )
+        {
+            Recurrence = new Recurrence<AllDayEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Yearly, Scale = CalendarSystem.HebrewCivil }))
+        }
     ];
 
     private readonly LocalDate _startDateGregorian = new(2026, 9, 13, CalendarSystem.Gregorian);
@@ -170,7 +222,7 @@ public class CalendarViewContentTest
                 .Select(evt => evt.Name).ToList()
         );
     }
-    
+
     [Fact]
     public void AllDayEventsForDaySpan_GregorianAndHebrew_HebrewEasternView()
     {
@@ -179,6 +231,28 @@ public class CalendarViewContentTest
             CalendarViewContent.AllDayDaySpanItems(
                     new EventCollection(_eventsInGregorianCalendar.Union(_eventsInHebrewCalendar)),
                     _startDateHebrew, _endDateHebrew, EasternTime)
+                .Select(evt => evt.Name).ToList()
+        );
+    }
+
+    [Fact]
+    public void TimedDaySpanItems_MixedRecurringAndOneOffEvents()
+    {
+        Assert.Equal(
+            ["Recurring Event", "One-Off Event 2"],
+            CalendarViewContent.TimedDaySpanItems(new EventCollection(_mixedRecurringAndOneOffEvents),
+                    _startDateGregorian, _endDateGregorian, EasternTime)
+                .Select(evt => evt.Name).ToList()
+        );
+    }
+
+    [Fact]
+    public void AllDayDaySpanItems_MixedCalendarRecurringEvents()
+    {
+        Assert.Equal(
+            ["Ofir's birthday", "Alex's birthday"],
+            CalendarViewContent.AllDayDaySpanItems(new EventCollection(_mixedCalendarRecurringEvents),
+                    _startDateGregorian, _endDateGregorian, EasternTime)
                 .Select(evt => evt.Name).ToList()
         );
     }

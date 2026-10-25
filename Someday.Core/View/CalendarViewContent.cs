@@ -20,6 +20,7 @@ public static class CalendarViewContent
         DateTimeZone zone)
     {
         return events
+            .OccurrencesBetween(startDateInclusive, endDateInclusive)
             .OfType<TimedEvent>()
             .Where(evt => ShowEventInSpan(evt, startDateInclusive, endDateInclusive, zone))
             .OrderBy(evt => evt.StartInstant)
@@ -40,6 +41,7 @@ public static class CalendarViewContent
         DateTimeZone zone)
     {
         return events
+            .OccurrencesBetween(startDateInclusive, endDateInclusive)
             .OfType<AllDayEvent>()
             .Where(evt => ShowEventInSpan(evt, startDateInclusive, endDateInclusive, zone))
             .OrderBy(evt => evt.StartInstant)
@@ -72,7 +74,7 @@ public static class CalendarViewContent
             yield return new AllDayDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, endDateInView);
         }
     }
-    
+
     private static AllDayDaySpanItem ToDaySpanItem(AllDayEvent allDayEvent, CalendarSystem calendar)
     {
         var startDateInView = allDayEvent.StartDate.WithCalendar(calendar);
