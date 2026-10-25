@@ -22,6 +22,7 @@ public sealed class MainForm : Form
             DualBindingMode.OneWay);
         header.BindDataContext(c => c.AvailableCalendars, (MainViewModel vm) => vm.AvailableCalendars,
             DualBindingMode.OneWay);
+        header.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.CalendarSystem, DualBindingMode.OneWay);
 
         header.TodayClicked += (_, _) => (DataContext as MainViewModel)?.GoToToday();
         header.PreviousClicked += (_, _) => (DataContext as MainViewModel)?.GoToPrevious();
@@ -34,6 +35,7 @@ public sealed class MainForm : Form
         daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
         daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
+        daySpanView.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.CalendarSystem, DualBindingMode.OneWay);
 
         viewHost.Content = daySpanView;
         calendarLayout = new TableLayout

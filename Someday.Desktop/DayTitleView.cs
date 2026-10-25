@@ -23,9 +23,24 @@ internal sealed class DayTitleView : StackLayout
         set
         {
             field = value;
-            _weekdayLabel.Text = value.DayOfWeek.ToString();
-            _dayLabel.Text = value.Day.ToString();
+            UpdateLabels();
         }
+    }
+
+    public CalendarSystem? Calendar
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateLabels();
+        }
+    }
+
+    private void UpdateLabels()
+    {
+        _weekdayLabel.Text = Date.DayOfWeek.ToString();
+        if (Calendar != null) _dayLabel.Text = Date.WithCalendar(Calendar).Day.ToString();
     }
 
     public DayTitleView()

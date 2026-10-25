@@ -70,6 +70,19 @@ public sealed class DaySpanView : Panel
     }
 
     /// <summary>
+    /// The calendar the day titles are labeled in. StartDate must already be in it.
+    /// </summary>
+    public CalendarSystem? Calendar
+    {
+        get;
+        set
+        {
+            field = value;
+            foreach (var dayTitle in _dayTitles) dayTitle.Calendar = value;
+        }
+    }
+
+    /// <summary>
     /// Scrolls so the current time is vertically centered in the viewport, clamped to the scrollable range.
     /// Runs once, the first time both the time zone and a viewport size are available.
     /// </summary>

@@ -1,6 +1,7 @@
 using Eto.Drawing;
 using Eto.Forms;
 using NodaTime;
+using Someday.Core;
 using Someday.Core.View;
 
 namespace Someday.Desktop;
@@ -29,10 +30,21 @@ internal sealed class CalendarHeaderView : Panel
         {
             if (field == value) return;
             field = value;
-            if (value is null) return;
+            Render();
+        }
+    }
 
-            _monthLabel.Text = CalendarMonth.RangeCaption(value.Value.Start, value.Value.End);
-            RenderAlternatives();
+    /// <summary>
+    /// The calendar currently displayed. VisibleDateRange must be in it.
+    /// </summary>
+    public CalendarSystem? Calendar
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Render();
         }
     }
 
@@ -47,7 +59,7 @@ internal sealed class CalendarHeaderView : Panel
         {
             if (field == value) return;
             field = value;
-            RenderAlternatives();
+            Render();
         }
     }
 
@@ -84,19 +96,21 @@ internal sealed class CalendarHeaderView : Panel
     }
 
     /// <summary>
-    /// Rebuilds the links from scratch. There are only a handful, and this avoids keeping a calendar-to-link map in sync.
+    /// Updates the month caption and rebuilds the links from scratch. There are only a handful of links, and this
+    /// avoids keeping a calendar-to-link map in sync.
     /// </summary>
-    private void RenderAlternatives()
+    private void Render()
     {
         _alternativesLayout.Items.Clear();
-        if (VisibleDateRange is not var (start, end) || AvailableCalendars is null) return;
+        if (VisibleDateRange is not var (start, end) || Calendar is not { } currentCalendar) return;
 
-        foreach (var calendar in AvailableCalendars)
+        _monthLabel.Text = Caption(currentCalendar);
+        foreach (var calendar in AvailableCalendars ?? [])
         {
-            if (calendar == start.Calendar) continue;
+            if (calendar == currentCalendar) continue;
             var link = new LinkButton
             {
-                Text = CalendarMonth.RangeCaption(start.WithCalendar(calendar), end.WithCalendar(calendar)),
+                Text = Caption(calendar),
                 TextColor = LinkColor,
                 Font = new Font(SystemFont.Bold, 10.0f),
                 Style = "no-underline"
@@ -106,5 +120,8 @@ internal sealed class CalendarHeaderView : Panel
             link.MouseLeave += (sender, e) => link.TextColor = LinkColor;
             _alternativesLayout.Items.Add(link);
         }
+
+        string Caption(CalendarSystem calendar) =>
+            CalendarMonth.RangeCaption(start.WithCalendar(calendar), end.WithCalendar(calendar));
     }
 }
