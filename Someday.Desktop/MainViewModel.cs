@@ -178,6 +178,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         // Events are only fetched for the visible range, so a new range needs a new fetch.
         // Fire-and-forget is safe: ReloadEventsAsync handles its own errors and reports them through Sync.State.
-        _ = Sync.LoadEventsAsync(StartDate, TimeZone);
+        _ = Sync.ReloadEventsAsync(StartDate, TimeZone);
     }
 }

@@ -121,14 +121,29 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         await LoadEventsAsync(startDate, timeZone);
     }
 
-    public async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
+    /// <summary>
+    /// Refetches events for a new date range without showing a loading screen.
+    /// Used when moving forwards and backwards in time.
+    /// </summary>
+    public async Task ReloadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
+    {
+        // Before the first load completes there is nothing to reload; startup or sign-in will do the loading.
+        if (State is not CalendarSyncState.Ready) return;
+
+        await LoadEventsAsync(startDate, timeZone, showLoading: false);
+    }
+
+    private async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone, bool showLoading = true)
     {
         if (credential is null) return;
 
-        State = CalendarSyncState.Loading;
-        StatusMessage = "Loading events...";
+        if (showLoading)
+        {
+            State = CalendarSyncState.Loading;
+            StatusMessage = "Loading events...";
+        }
 
-        // Cancel previous request, if any
+        // Cancel previous request, if any exists.
         // ReSharper disable once MethodHasAsyncOverload
         currentFetch?.Cancel();
         using var fetch = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
