@@ -173,6 +173,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnVisibleDateRangeChangedFrom((LocalDate Start, LocalDate End) oldVisibleDateRange)
     {
-        if (VisibleDateRange != oldVisibleDateRange) OnPropertyChanged(nameof(VisibleDateRange));
+        if (VisibleDateRange == oldVisibleDateRange) return;
+        OnPropertyChanged(nameof(VisibleDateRange));
+
+        // Events are only fetched for the visible range, so a new range needs a new fetch.
+        // Fire-and-forget is safe: ReloadEventsAsync handles its own errors and reports them through Sync.State.
+        _ = Sync.LoadEventsAsync(StartDate, TimeZone);
     }
 }

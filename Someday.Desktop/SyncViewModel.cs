@@ -23,6 +23,8 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     private GoogleCalendarAuth? auth;
     private UserCredential? credential;
 
+    private CancellationTokenSource? currentFetch;
+
     public SyncViewModel(string clientSecretsPath)
     {
         this.clientSecretsPath = clientSecretsPath;
@@ -119,12 +121,18 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         await LoadEventsAsync(startDate, timeZone);
     }
 
-    private async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
+    public async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
     {
         if (credential is null) return;
 
         State = CalendarSyncState.Loading;
         StatusMessage = "Loading events...";
+
+        // Cancel previous request, if any
+        // ReSharper disable once MethodHasAsyncOverload
+        currentFetch?.Cancel();
+        using var fetch = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+        currentFetch = fetch;
 
         EventCollection events;
         try
@@ -133,11 +141,15 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             var from = startDate.AtStartOfDayInZone(timeZone);
             var to = startDate.PlusDays(7).AtStartOfDayInZone(timeZone);
 
-            events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: shutdown.Token).ToListAsync());
+            events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: fetch.Token)
+                .ToListAsync());
+            // The fetch may have finished just as a newer one cancelled it
+            // Its result is stale either way, so we throw on any cancellation regardless
+            fetch.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException)
         {
-            // Window is closing; nothing left to show.
+            // Window is closing, or a newer fetch took over
             return;
         }
         catch (TokenResponseException exception)
@@ -151,6 +163,11 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         {
             Fail($"Could not load events: {exception.Message}", exception);
             return;
+        }
+        finally
+        {
+            // Clear the field so a later fetch doesn't try to cancel this one after `using` has disposed it.
+            if (currentFetch == fetch) currentFetch = null;
         }
 
         EventsLoaded?.Invoke(events);
