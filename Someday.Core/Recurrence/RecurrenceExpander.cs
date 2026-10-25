@@ -12,6 +12,10 @@ namespace Someday.Core.Recurrence;
 /// </remarks>
 public static class RecurrenceExpander
 {
+    // Occurrences are generated in the event's own time zone, while the requested range is in the viewer's.
+    // Two days of padding covers the largest possible difference between two UTC offsets (+14:00 vs. -12:00).
+    private const int ZonePaddingDays = 2;
+
     /// <summary>
     /// Returns the occurrences of the given event that might be visible between the given dates.
     /// A one-off event is returned as-is. The returned occurrences are never recurring themselves.
@@ -406,8 +410,8 @@ public static class RecurrenceExpander
     private readonly record struct DateWindow(LocalDate Start, LocalDate End)
     {
         public static DateWindow Around(LocalDate fromInclusive, LocalDate toInclusive, int eventLengthInDays) => new(
-            fromInclusive.WithCalendar(CalendarSystem.Iso).PlusDays(-eventLengthInDays),
-            toInclusive.WithCalendar(CalendarSystem.Iso));
+            fromInclusive.WithCalendar(CalendarSystem.Iso).PlusDays(-eventLengthInDays - ZonePaddingDays),
+            toInclusive.WithCalendar(CalendarSystem.Iso).PlusDays(ZonePaddingDays));
 
         public bool Contains(LocalDate isoDate) => isoDate >= Start && isoDate <= End;
 
