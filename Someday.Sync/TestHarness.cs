@@ -3,7 +3,7 @@ using Someday.Core.EventTypes;
 
 namespace Someday.Sync;
 
-public static class Program
+public static class TestHarness
 {
     public static async Task Main(string[] args)
     {
