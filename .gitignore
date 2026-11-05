@@ -6,3 +6,4 @@ riderModule.iml
 *.DotSettings.user
 client_secret*.json
 credentials.json
+.DS_Store
