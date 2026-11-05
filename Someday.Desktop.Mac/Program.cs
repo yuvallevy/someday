@@ -1,5 +1,4 @@
 ﻿using NodaTime;
-
 namespace Someday.Desktop;
 
 public static class Program
@@ -7,7 +6,10 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        var clientSecretsPath = args.FirstOrDefault() ?? "client_secret.json";
+        var clientSecretsPath = args.FirstOrDefault() ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "Someday",
+            "ClientSecret.json");
         var timeZone = DateTimeZoneProviders.Tzdb.GetSystemDefault();
 
         using var viewModel = new MainViewModel(clientSecretsPath)
@@ -16,12 +18,14 @@ public static class Program
             FocusDate = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).Date
         };
 
-        var application = new Eto.Forms.Application();
-        ConfigureControlStyles(); // After Application, which initializes GTK
+        var application = new Eto.Forms.Application(Eto.Platforms.Mac64);
         var mainForm = new MainForm
         {
             DataContext = viewModel
         };
+
+        ((Eto.Mac.Forms.ApplicationHandler)application.Handler).AllowClosingMainForm = true;
+        mainForm.Closed += (_, _) => application.Quit();
 
         // Attempt to log in and connect calendar once the main loop is up
         application.Initialized += async (_, _) => await viewModel.Sync.StartAsync(viewModel.StartDate, viewModel.TimeZone);
@@ -33,17 +37,5 @@ public static class Program
         };
 
         application.Run(mainForm);
-    }
-
-    private static void ConfigureControlStyles()
-    {
-        // The GTK theme underlines link buttons with CSS on the child label (button:link > label)
-        var css = new Gtk.CssProvider();
-        // support for text-decoration alone is dodgy - using text-decoration-line instead
-        css.LoadFromData("button.no-underline > label { text-decoration-line: none; }");
-        Gtk.StyleContext.AddProviderForScreen(Gdk.Screen.Default, css, Gtk.StyleProviderPriority.Application);
-
-        Eto.Style.Add<Eto.GtkSharp.Forms.Controls.LinkButtonHandler>("no-underline", handler =>
-            handler.Control.StyleContext.AddClass("no-underline"));
     }
 }
