@@ -5,6 +5,7 @@ namespace Someday.Desktop;
 
 public sealed class MainForm : Form
 {
+    private readonly MenuBar menuBar = new();
     private readonly CalendarHeaderView header = new();
     private readonly DaySpanView daySpanView = new();
     private readonly Panel host = new();
@@ -18,15 +19,17 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
+        SetUpMenuBar();
+        
         header.BindDataContext(c => c.VisibleDateRange, (MainViewModel vm) => vm.VisibleDateRange,
             DualBindingMode.OneWay);
         header.BindDataContext(c => c.AvailableCalendars, (MainViewModel vm) => vm.AvailableCalendars,
             DualBindingMode.OneWay);
         header.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.Calendar, DualBindingMode.OneWay);
 
-        header.TodayClicked += (_, _) => (DataContext as MainViewModel)?.GoToToday();
-        header.PreviousClicked += (_, _) => (DataContext as MainViewModel)?.GoToPrevious();
-        header.NextClicked += (_, _) => (DataContext as MainViewModel)?.GoToNext();
+        header.TodayClicked += GoToToday;
+        header.PreviousClicked += GoToPrevious;
+        header.NextClicked += GoToNext;
         header.CalendarSelected += (_, calendar) =>
         {
             if (DataContext is MainViewModel viewModel) viewModel.Calendar = calendar;
@@ -70,6 +73,12 @@ public sealed class MainForm : Form
         Content = host;
     }
 
+    private void GoToToday(object? o, EventArgs eventArgs) => (DataContext as MainViewModel)?.GoToToday();
+
+    private void GoToPrevious(object? o, EventArgs eventArgs) => (DataContext as MainViewModel)?.GoToPrevious();
+
+    private void GoToNext(object? o, EventArgs eventArgs) => (DataContext as MainViewModel)?.GoToNext();
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -95,5 +104,26 @@ public sealed class MainForm : Form
         connectButton.Visible = viewModel.Sync.State is CalendarSyncState.SignedOut;
 
         host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? calendarLayout : placeholder;
+    }
+
+    private void SetUpMenuBar()
+    {
+        var menuItem = new SubMenuItem
+        {
+            Order = 300,
+            Text = "Navigation",
+            Items =
+            {
+                new ButtonMenuItem(GoToToday)
+                    { Text = "Today", Shortcut = Application.Instance.CommonModifier | Keys.T },
+                new ButtonMenuItem(GoToPrevious)
+                    { Text = "Previous time frame", Shortcut = Application.Instance.CommonModifier | Keys.Left },
+                new ButtonMenuItem(GoToNext)
+                    { Text = "Next week", Shortcut = Application.Instance.CommonModifier | Keys.Right },
+            }
+        };
+        menuBar.Items.Add(menuItem);
+
+        Menu = menuBar;
     }
 }
