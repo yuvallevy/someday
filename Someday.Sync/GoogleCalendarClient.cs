@@ -55,9 +55,43 @@ public sealed class GoogleCalendarClient : IDisposable
             pageToken = response.NextPageToken;
         } while (pageToken is not null);
 
-        var events = GoogleEventMapper.Map(googleEvents);
-        foreach (var somedayEvent in events)
+        var result = GoogleEventMapper.Map(googleEvents);
+        foreach (var somedayEvent in result.Events)
             yield return somedayEvent;
+
+        // Fall back to Google's own expansion for series whose recurrence Someday can't represent.
+        foreach (var seriesId in result.UnsupportedSeriesIds)
+        {
+            await foreach (var instance in FetchInstances(calendarId, seriesId, fromTime, toTime, cancellationToken))
+                yield return instance;
+        }
+    }
+
+    /// <summary>
+    /// Returns the occurrences of a recurring event in the given range, as expanded by Google, as one-off events.
+    /// </summary>
+    private async IAsyncEnumerable<IEvent> FetchInstances(
+        string calendarId,
+        string seriesId,
+        ZonedDateTime fromTime,
+        ZonedDateTime toTime,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        string? pageToken = null;
+        do
+        {
+            var request = service.Events.Instances(calendarId, seriesId);
+            request.MaxResults = MaxPageSize;
+            request.TimeMinDateTimeOffset = fromTime.ToDateTimeOffset();
+            request.TimeMaxDateTimeOffset = toTime.ToDateTimeOffset();
+            request.PageToken = pageToken;
+            var response = await request.ExecuteAsync(cancellationToken);
+            foreach (var instance in response.Items ?? [])
+            {
+                if (GoogleEventMapper.MapSingleEvent(instance) is { } somedayEvent) yield return somedayEvent;
+            }
+            pageToken = response.NextPageToken;
+        } while (pageToken is not null);
     }
 
     public void Dispose() => service.Dispose();

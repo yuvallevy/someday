@@ -18,7 +18,9 @@ namespace Someday.Sync;
 /// and includes an `originalStartTime` field indicating the occurrence it replaces.
 /// </para>
 /// <para>
-/// There may be series Someday cannot represent with its currently existing structures. These are currently left out.
+/// There may be series Someday cannot represent with its currently existing structures.
+/// These are left out and reported in UnsupportedSeriesIds, so the caller can handle them separately,
+/// using Google's own expansion of the series if needed.
 /// </para>
 /// </remarks>
 internal static class GoogleEventMapper
@@ -28,7 +30,9 @@ internal static class GoogleEventMapper
 
     private static readonly LocalDatePattern IsoDate = LocalDatePattern.Iso;
 
-    public static IReadOnlyList<IEvent> Map(IEnumerable<Event> googleEvents)
+    public sealed record Result(IReadOnlyList<IEvent> Events, IReadOnlyList<string> UnsupportedSeriesIds);
+
+    public static Result Map(IEnumerable<Event> googleEvents)
     {
         var allEvents = googleEvents.ToList();
         var seriesIds = allEvents.Where(IsSeries).Select(googleEvent => googleEvent.Id).ToHashSet();
@@ -37,6 +41,7 @@ internal static class GoogleEventMapper
             .ToLookup(googleEvent => googleEvent.RecurringEventId);
 
         var events = new List<IEvent>();
+        var unsupportedSeriesIds = new List<string>();
         foreach (var googleEvent in allEvents)
         {
             if (IsSeries(googleEvent))
@@ -48,7 +53,7 @@ internal static class GoogleEventMapper
                 }
                 catch (Exception exception) when (exception is NotSupportedException or FormatException)
                 {
-                    // For now, ignore series we cannot represent
+                    unsupportedSeriesIds.Add(googleEvent.Id);
                 }
             }
             // Instances of a series in the results were handled with their series.
@@ -60,7 +65,7 @@ internal static class GoogleEventMapper
             }
         }
 
-        return events;
+        return new Result(events, unsupportedSeriesIds);
     }
 
     /// <summary>

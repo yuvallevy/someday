@@ -14,7 +14,7 @@ public class GoogleEventMapperTest
     [Fact]
     public void Map_OneOffEvents_PassThroughAndCanceledOnesAreDropped()
     {
-        var events = GoogleEventMapper.Map(
+        var result = GoogleEventMapper.Map(
         [
             Timed("a", "Bookbinding class", At(2026, 11, 2, 11), At(2026, 11, 2, 12)),
             AllDay("b", "Polar expedition", "2026-11-03", "2026-11-04"),
@@ -22,8 +22,10 @@ public class GoogleEventMapperTest
         ]);
 
         // Canceled events are dropped - only "Bookbinding class" and "Polar expedition" remain
-        Assert.Equal(["Bookbinding class", "Polar expedition"], events.Select(evt => evt.Name));
-        var allDayEvent = Assert.IsType<AllDayEvent>(events[1]);
+        Assert.Equal(["Bookbinding class", "Polar expedition"], result.Events.Select(evt => evt.Name));
+        // No unsupported series in this test
+        Assert.Empty(result.UnsupportedSeriesIds);
+        var allDayEvent = Assert.IsType<AllDayEvent>(result.Events[1]);
         Assert.Equal(allDayEvent.StartDate, allDayEvent.EndDate); // Google's exclusive end date becomes inclusive
     }
 
@@ -34,9 +36,9 @@ public class GoogleEventMapperTest
         var series = Timed("s", "Study on the Gospels", At(2026, 11, 2, 19), At(2026, 11, 2, 21));
         series.Recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=MO"];
 
-        var events = GoogleEventMapper.Map([series]);
+        var result = GoogleEventMapper.Map([series]);
 
-        var primary = Assert.IsType<TimedEvent>(Assert.Single(events));
+        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
         var recurrence = Assert.IsType<Recurrence<TimedEvent>>(primary.Recurrence);
         Assert.Empty(recurrence.Set.ExcludedDates);
 
@@ -72,9 +74,9 @@ public class GoogleEventMapperTest
             OriginalStartTime = DateTimeOf(At(2026, 11, 16, 19))
         };
 
-        var events = GoogleEventMapper.Map([series, moved, canceled]);
+        var result = GoogleEventMapper.Map([series, moved, canceled]);
 
-        var primary = Assert.IsType<TimedEvent>(Assert.Single(events));
+        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
         var recurrence = Assert.IsType<Recurrence<TimedEvent>>(primary.Recurrence);
         Assert.Equal([new LocalDate(2026, 11, 23)], recurrence.Set.ExcludedDates);
         Assert.Equal("Study on the Gospels (moved)", recurrence.Overrides[new LocalDate(2026, 11, 9)]!.Name);
@@ -90,7 +92,7 @@ public class GoogleEventMapperTest
                 new LocalDateTime(2026, 11, 2, 19, 0),
                 new LocalDateTime(2026, 11, 10, 18, 0), // Moved from 2026-11-09 19:00
                 // 2026-11-16 was supposed to happen, but was canceled
-                // 2026-11-23 was excluded from the recurrence scheme from the get go
+                // 2026-11-23 was excluded from the recurrence scheme from the get-go
                 new LocalDateTime(2026, 11, 30, 19, 0)
             ],
             occurrences);
@@ -103,14 +105,14 @@ public class GoogleEventMapperTest
         moved.RecurringEventId = "s";
         moved.OriginalStartTime = DateTimeOf(At(2026, 11, 9, 9));
 
-        var events = GoogleEventMapper.Map([moved]);
+        var result = GoogleEventMapper.Map([moved]);
 
-        var standalone = Assert.IsType<TimedEvent>(Assert.Single(events));
+        var standalone = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
         Assert.Null(standalone.Recurrence);
     }
 
     [Fact]
-    public void Map_UnsupportedSeries()
+    public void Map_UnsupportedSeries_IsReportedWithoutItsInstances()
     {
         var series = Timed("s", "Hourly", At(2026, 11, 2, 9), At(2026, 11, 2, 10));
         series.Recurrence = ["RRULE:FREQ=HOURLY"];
@@ -118,10 +120,11 @@ public class GoogleEventMapperTest
         instance.RecurringEventId = "s";
         instance.OriginalStartTime = DateTimeOf(At(2026, 11, 2, 10));
 
-        var events = GoogleEventMapper.Map([series, instance, Timed("a", "Meeting", At(2026, 11, 3, 9), At(2026, 11, 3, 10))]);
+        var result = GoogleEventMapper.Map([series, instance, Timed("a", "Meeting", At(2026, 11, 3, 9), At(2026, 11, 3, 10))]);
 
-        // the hourly event is left out
-        Assert.Equal(["Meeting"], events.Select(evt => evt.Name));
+        // the hourly event is reported separately
+        Assert.Equal(["s"], result.UnsupportedSeriesIds);
+        Assert.Equal(["Meeting"], result.Events.Select(evt => evt.Name));
     }
 
     [Fact]
@@ -133,12 +136,12 @@ public class GoogleEventMapperTest
         timed.RecurringEventId = "s";
         timed.OriginalStartTime = new EventDateTime { Date = "2026-11-03" };
 
-        var events = GoogleEventMapper.Map([series, timed]);
+        var result = GoogleEventMapper.Map([series, timed]);
 
-        Assert.Equal(2, events.Count);
-        var primary = Assert.IsType<AllDayEvent>(events[0]);
+        Assert.Equal(2, result.Events.Count);
+        var primary = Assert.IsType<AllDayEvent>(result.Events[0]);
         Assert.Null(primary.Recurrence!.Overrides[new LocalDate(2026, 11, 3)]);
-        Assert.Equal("Gym at 7", Assert.IsType<TimedEvent>(events[1]).Name);
+        Assert.Equal("Gym at 7", Assert.IsType<TimedEvent>(result.Events[1]).Name);
         Assert.Equal(
             [new LocalDate(2026, 11, 2), new LocalDate(2026, 11, 4)],
             RecurrenceExpander.Expand(primary, new LocalDate(2026, 11, 1), new LocalDate(2026, 11, 7))
