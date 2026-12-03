@@ -15,4 +15,8 @@
       <ProjectReference Include="..\Someday.Core\Someday.Core.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <InternalsVisibleTo Include="Someday.Sync.Tests" />
+    </ItemGroup>
+
 </Project>
