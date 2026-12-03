@@ -11,6 +11,12 @@ public sealed class GoogleCalendarClient : IDisposable
 {
     private const int MaxPageSize = 2500;
 
+    // The window around now in which Google expands series Someday can't represent.
+    // Days rather than years because an Instant has no calendar; the leap day either way doesn't matter
+    // (we don't need the limit to be exactly a whole number of years, we just need it to be there)
+    private const int FallbackDaysBack = 365;
+    private const int FallbackDaysAhead = 2 * 365;
+
     private readonly CalendarService service;
 
     public GoogleCalendarClient(UserCredential credential)
@@ -23,19 +29,18 @@ public sealed class GoogleCalendarClient : IDisposable
     }
 
     /// <summary>
-    /// Returns the events that overlap the given range.
+    /// Returns every event in the calendar, unbounded by time.
     /// Recurring events come back as a single event with its Recurrence set,
     /// with edited and canceled occurrences included as overrides, to be expanded by RecurrenceExpander.
     /// </summary>
     /// <remarks>
-    /// Google does not return occurrences that have been moved out of the requested range,
-    /// so its series still produces it in its original slot.
-    /// Fetching the whole calendar would avoid this, at the cost of a slower first load.
-    /// TODO: this needs to be done anyway - saving that for later
+    /// The whole calendar is fetched so that every edited occurrence arrives alongside its series. With a time range,
+    /// Google leaves out occurrences that were moved out of the range, and the series would still show them in their
+    /// original slot.
+    /// Series Someday can't represent are expanded by Google instead, but only within a fixed window around now,
+    /// since such a series may never end. Their occurrences outside that window are not returned.
     /// </remarks>
     public async IAsyncEnumerable<IEvent> FetchCalendarEvents(
-        ZonedDateTime fromTime,
-        ZonedDateTime toTime,
         string calendarId = "primary",
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -46,8 +51,6 @@ public sealed class GoogleCalendarClient : IDisposable
         {
             var request = service.Events.List(calendarId);
             request.MaxResults = MaxPageSize;
-            request.TimeMinDateTimeOffset = fromTime.ToDateTimeOffset();
-            request.TimeMaxDateTimeOffset = toTime.ToDateTimeOffset();
             request.SingleEvents = false; // Get series, not occurrences
             request.PageToken = pageToken;
             var response = await request.ExecuteAsync(cancellationToken);
@@ -60,9 +63,12 @@ public sealed class GoogleCalendarClient : IDisposable
             yield return somedayEvent;
 
         // Fall back to Google's own expansion for series whose recurrence Someday can't represent.
+        var now = SystemClock.Instance.GetCurrentInstant();
+        var fallbackFrom = now - Duration.FromDays(FallbackDaysBack);
+        var fallbackTo = now + Duration.FromDays(FallbackDaysAhead);
         foreach (var seriesId in result.UnsupportedSeriesIds)
         {
-            await foreach (var instance in FetchInstances(calendarId, seriesId, fromTime, toTime, cancellationToken))
+            await foreach (var instance in FetchInstances(calendarId, seriesId, fallbackFrom, fallbackTo, cancellationToken))
                 yield return instance;
         }
     }
@@ -73,8 +79,8 @@ public sealed class GoogleCalendarClient : IDisposable
     private async IAsyncEnumerable<IEvent> FetchInstances(
         string calendarId,
         string seriesId,
-        ZonedDateTime fromTime,
-        ZonedDateTime toTime,
+        Instant fromTime,
+        Instant toTime,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string? pageToken = null;

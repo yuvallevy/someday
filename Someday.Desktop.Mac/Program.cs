@@ -28,7 +28,7 @@ public static class Program
         mainForm.Closed += (_, _) => application.Quit();
 
         // Attempt to log in and connect calendar once the main loop is up
-        application.Initialized += async (_, _) => await viewModel.Sync.StartAsync(viewModel.StartDate, viewModel.TimeZone);
+        application.Initialized += async (_, _) => await viewModel.Sync.StartAsync();
 
         application.UnhandledException += (_, e) =>
         {

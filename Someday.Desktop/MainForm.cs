@@ -55,7 +55,7 @@ public sealed class MainForm : Form
         {
             if (DataContext is MainViewModel viewModel)
             {
-                await viewModel.Sync.SignInAsync(viewModel.StartDate, viewModel.TimeZone);
+                await viewModel.Sync.SignInAsync();
             }
         };
 

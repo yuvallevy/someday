@@ -1,4 +1,3 @@
-using NodaTime;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Google.Apis.Auth.OAuth2;
@@ -58,7 +57,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     /// Startup path. Tries the token cache and, on a hit, goes straight to loading events.
     /// If signed out, does not try to sign in; that should be triggered by user action.
     /// </summary>
-    public async Task StartAsync(LocalDate startDate, DateTimeZone timeZone)
+    public async Task StartAsync()
     {
         if (!File.Exists(clientSecretsPath))
         {
@@ -88,14 +87,14 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        await LoadEventsAsync(startDate, timeZone);
+        await LoadEventsAsync();
     }
 
     /// <summary>
     /// Interactive sign-in path. Opens a browser window to let the user authenticate.
     /// Must be cancelable and triggered by user action.
     /// </summary>
-    public async Task SignInAsync(LocalDate startDate, DateTimeZone timeZone)
+    public async Task SignInAsync()
     {
         if (auth is null || State is CalendarSyncState.Authorizing or CalendarSyncState.Loading) return;
 
@@ -118,30 +117,18 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        await LoadEventsAsync(startDate, timeZone);
+        await LoadEventsAsync();
     }
 
     /// <summary>
-    /// Refetches events for a new date range without showing a loading screen.
-    /// Used when moving forwards and backwards in time.
+    /// Fetches the whole calendar, replacing any events loaded before.
     /// </summary>
-    public async Task ReloadEventsAsync(LocalDate startDate, DateTimeZone timeZone)
-    {
-        // Before the first load completes there is nothing to reload; startup or sign-in will do the loading.
-        if (State is not CalendarSyncState.Ready) return;
-
-        await LoadEventsAsync(startDate, timeZone, showLoading: false);
-    }
-
-    private async Task LoadEventsAsync(LocalDate startDate, DateTimeZone timeZone, bool showLoading = true)
+    private async Task LoadEventsAsync()
     {
         if (credential is null) return;
 
-        if (showLoading)
-        {
-            State = CalendarSyncState.Loading;
-            StatusMessage = "Loading events...";
-        }
+        State = CalendarSyncState.Loading;
+        StatusMessage = "Loading events...";
 
         // Cancel previous request, if any exists.
         // ReSharper disable once MethodHasAsyncOverload
@@ -153,11 +140,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             using var client = new GoogleCalendarClient(credential);
-            var from = startDate.AtStartOfDayInZone(timeZone);
-            var to = startDate.PlusDays(7).AtStartOfDayInZone(timeZone);
-
-            events = new EventCollection(await client.FetchCalendarEvents(from, to, cancellationToken: fetch.Token)
-                .ToListAsync());
+            events = new EventCollection(await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync());
             // The fetch may have finished just as a newer one cancelled it
             // Its result is stale either way, so we throw on any cancellation regardless
             fetch.Token.ThrowIfCancellationRequested();

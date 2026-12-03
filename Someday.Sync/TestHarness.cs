@@ -1,4 +1,3 @@
-using NodaTime;
 using Someday.Core.EventTypes;
 
 namespace Someday.Sync;
@@ -21,10 +20,7 @@ public static class TestHarness
 
         var googleCalendarClient = new GoogleCalendarClient(credential);
 
-        var fromTime = SystemClock.Instance.GetCurrentInstant().InZone(DateTimeZoneProviders.Tzdb.GetSystemDefault());
-        var toTime = SystemClock.Instance.GetCurrentInstant().InZone(DateTimeZoneProviders.Tzdb.GetSystemDefault()).Plus(Duration.FromDays(14));
-
-        await foreach (var somedayEvent in googleCalendarClient.FetchCalendarEvents(fromTime, toTime))
+        await foreach (var somedayEvent in googleCalendarClient.FetchCalendarEvents())
         {
             if (somedayEvent is TimedEvent timedEvent)
             {

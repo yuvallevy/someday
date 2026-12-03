@@ -57,8 +57,8 @@ internal static class GoogleEventMapper
                 }
             }
             // Instances of a series in the results were handled with their series.
-            // Instances whose series wasn't returned (it can be outside the requested range while an edited occurrence
-            // is inside it) stand alone.
+            // Instances whose series wasn't returned stand alone. A whole-calendar fetch always includes the series,
+            // but the mapper doesn't assume its input is a whole calendar.
             else if (googleEvent.RecurringEventId is not { } seriesId || !seriesIds.Contains(seriesId))
             {
                 if (MapSingleEvent(googleEvent) is { } somedayEvent) events.Add(somedayEvent);
