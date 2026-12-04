@@ -10,6 +10,8 @@ public record TimedEvent(
     ZonedDateTime EndTime
 ) : IEvent
 {
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
     public Instant StartInstant => StartTime.ToInstant();
 
     /// <summary>

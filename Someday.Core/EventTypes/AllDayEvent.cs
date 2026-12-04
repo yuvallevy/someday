@@ -10,6 +10,8 @@ public record AllDayEvent(
     LocalDate EndDate
 ) : IEvent
 {
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
     /// <summary>
     /// Returns the first instant of the start date in UTC.
     /// Used only for sorting; not useful in any context where time zone is relevant.
