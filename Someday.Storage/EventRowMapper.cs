@@ -13,7 +13,24 @@ internal static class EventRowMapper
 
     private static readonly OffsetPattern OffsetPattern = OffsetPattern.GeneralInvariant;
 
-    public static EventRow ToRow(IEvent evt) => evt switch
+    /// <summary>
+    /// Converts an event to a set of rows representing itself and its overrides, if any.
+    /// </summary>
+    public static IEnumerable<EventRow> ToRows(IEvent evt)
+    {
+        var seriesRow = ToRow(evt);
+        IEnumerable<EventRow> overrideRows = evt switch
+        {
+            // If the event is recurring, derive rows for its overrides
+            TimedEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow),
+            AllDayEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow),
+            // If the event is not recurring, there are no overrides to worry about, just the event itself
+            _ => []
+        };
+        return [seriesRow, .. overrideRows];
+    }
+
+    private static EventRow ToRow(IEvent evt) => evt switch
     {
         TimedEvent timed => TimedRow(timed),
         AllDayEvent allDay => AllDayRow(allDay),
@@ -56,6 +73,48 @@ internal static class EventRowMapper
             Recurrence = evt.Recurrence is { } recurrence ? WriteRecurrence(recurrence.Set) : null
         };
     }
+
+    /// <summary>
+    /// Returns one row for each override of a recurring event, with the series row as the base.
+    /// </summary>
+    private static IEnumerable<EventRow> OverrideRows<TEvent>(
+        IReadOnlyDictionary<LocalDate, TEvent?> overrides, EventRow seriesRow)
+        where TEvent : class, IEvent
+    {
+        foreach (var (originalDate, overrideEvent) in overrides)
+        {
+            if (overrideEvent is null)
+            {
+                var recurrenceId = FormatDate(originalDate.WithCalendar(CalendarOf(seriesRow.CalendarSystem)));
+                yield return new EventRow
+                {
+                    Id = Guid.CreateVersion7(),
+                    SeriesId = seriesRow.Id,
+                    RecurrenceId = recurrenceId,
+                    Canceled = true,
+                    Kind = seriesRow.Kind,
+                    CalendarSystem = seriesRow.CalendarSystem
+                };
+            }
+            else
+            {
+                var recurrenceId = FormatDate(originalDate.WithCalendar(CalendarSystemOf(overrideEvent)));
+                yield return ToRow(overrideEvent) with
+                {
+                    SeriesId = seriesRow.Id,
+                    RecurrenceId = recurrenceId,
+                    Recurrence = null // An override is a single occurrence
+                };
+            }
+        }
+    }
+
+    private static CalendarSystem CalendarSystemOf(IEvent evt) => evt switch
+    {
+        TimedEvent timed => timed.StartTime.Calendar,
+        AllDayEvent allDay => allDay.StartDate.Calendar,
+        _ => throw new NotSupportedException($"Events of type '{evt.GetType().Name}' can't be stored.")
+    };
 
     private static string WriteRecurrence(RecurrenceSet set) => string.Join('\n', RecurrenceLineWriter.Write(set));
 

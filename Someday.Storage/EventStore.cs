@@ -12,7 +12,7 @@ public sealed class EventStore
 
     private static readonly string[] EventColumns =
     [
-        "id", "canceled", "kind", "name", "description",
+        "id", "series_id", "recurrence_id", "canceled", "kind", "name", "description",
         "calendar_system", "start_date", "end_date", "start_local", "start_offset", "start_zone",
         "end_local", "end_offset", "end_zone", "recurrence"
     ];
@@ -54,9 +54,12 @@ public sealed class EventStore
 
         foreach (var evt in events)
         {
-            var row = EventRowMapper.ToRow(evt);
-            Insert(insert, row);
-            Console.WriteLine($"Inserted event row {row.Id}");
+            var rows = EventRowMapper.ToRows(evt);
+            foreach (var row in rows)
+            {
+                Insert(insert, row);
+                Console.WriteLine($"Inserted event row {row.Id} ({row.SeriesId?.ToString() ?? "no series"})");
+            }
         }
 
         transaction.Commit();
@@ -73,11 +76,15 @@ public sealed class EventStore
     {
         object?[] values =
         [
-            row.Id.ToString("D"), row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description,
+            Text(row.Id), row.SeriesId is { } seriesId ? Text(seriesId) : null, row.RecurrenceId,
+            row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description,
             row.CalendarSystem, row.StartDate, row.EndDate, row.StartLocal, row.StartOffset, row.StartZone,
             row.EndLocal, row.EndOffset, row.EndZone, row.Recurrence
         ];
         for (var i = 0; i < values.Length; i++) insert.Parameters[i].Value = values[i] ?? DBNull.Value;
         insert.ExecuteNonQuery();
     }
+
+    // Microsoft.Data.Sqlite stores a Guid as a 16-byte blob by default; text keeps the database readable.
+    private static string Text(Guid id) => id.ToString("D");
 }

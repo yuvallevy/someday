@@ -12,6 +12,9 @@ internal static class Schema
         command.CommandText = """
                               CREATE TABLE events (
                                   id              TEXT PRIMARY KEY,
+                                  -- Set on overrides: the series, and the original date of the occurrence replaced
+                                  series_id       TEXT REFERENCES events (id) ON DELETE CASCADE,
+                                  recurrence_id   TEXT,
                                   canceled        INTEGER NOT NULL DEFAULT 0,
                                   kind            TEXT NOT NULL CHECK (kind IN ('timed', 'all_day')),
                                   name            TEXT,
@@ -29,8 +32,10 @@ internal static class Schema
                                   end_offset      TEXT,
                                   end_zone        TEXT,
                                   -- iCalendar RRULE, RDATE, and EXDATE lines, newline-separated
-                                  recurrence      TEXT
+                                  recurrence      TEXT,
+                                  CHECK ((series_id IS NULL) = (recurrence_id IS NULL))
                               );
+                              CREATE UNIQUE INDEX events_override ON events (series_id, recurrence_id) WHERE series_id IS NOT NULL;
                               """;
         command.ExecuteNonQuery();
 
