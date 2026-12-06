@@ -13,6 +13,7 @@
     <ItemGroup>
       <ProjectReference Include="..\Someday.Core\Someday.Core.csproj" />
       <ProjectReference Include="..\Someday.Sync\Someday.Sync.csproj" />
+      <ProjectReference Include="..\Someday.Storage\Someday.Storage.csproj" />
     </ItemGroup>
 
 </Project>

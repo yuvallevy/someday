@@ -3,6 +3,8 @@ using System.Runtime.CompilerServices;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Responses;
 using Someday.Core;
+using Someday.Core.EventTypes;
+using Someday.Storage;
 using Someday.Sync;
 
 namespace Someday.Desktop;
@@ -21,6 +23,8 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
 
     private GoogleCalendarAuth? auth;
     private UserCredential? credential;
+
+    private EventStore store = new(EventStore.DefaultPath);
 
     private CancellationTokenSource? currentFetch;
 
@@ -136,11 +140,12 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         using var fetch = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
         currentFetch = fetch;
 
-        EventCollection events;
+        IReadOnlyList<IEvent> events;
         try
         {
             using var client = new GoogleCalendarClient(credential);
-            events = new EventCollection(await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync());
+            events = await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync(fetch.Token);
+            await Task.Run(() => store.WriteEvents(events), fetch.Token);
             // The fetch may have finished just as a newer one cancelled it
             // Its result is stale either way, so we throw on any cancellation regardless
             fetch.Token.ThrowIfCancellationRequested();
@@ -168,7 +173,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             if (currentFetch == fetch) currentFetch = null;
         }
 
-        EventsLoaded?.Invoke(events);
+        EventsLoaded?.Invoke(new EventCollection(events));
         State = CalendarSyncState.Ready;
         StatusMessage = string.Empty;
     }
