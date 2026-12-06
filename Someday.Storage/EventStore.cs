@@ -12,7 +12,9 @@ public sealed class EventStore
 
     private static readonly string[] EventColumns =
     [
-        "id", "canceled", "kind", "name", "description"
+        "id", "canceled", "kind", "name", "description",
+        "calendar_system", "start_date", "end_date", "start_local", "start_offset", "start_zone",
+        "end_local", "end_offset", "end_zone", "recurrence"
     ];
 
     private readonly string _connectionString;
@@ -71,7 +73,9 @@ public sealed class EventStore
     {
         object?[] values =
         [
-            row.Id.ToString("D"), row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description
+            row.Id.ToString("D"), row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description,
+            row.CalendarSystem, row.StartDate, row.EndDate, row.StartLocal, row.StartOffset, row.StartZone,
+            row.EndLocal, row.EndOffset, row.EndZone, row.Recurrence
         ];
         for (var i = 0; i < values.Length; i++) insert.Parameters[i].Value = values[i] ?? DBNull.Value;
         insert.ExecuteNonQuery();
