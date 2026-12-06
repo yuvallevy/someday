@@ -31,7 +31,7 @@ public sealed class EventStore
         }.ToString();
 
         using var connection = Open();
-        Schema.SetUp(connection);
+        Schema.Migrate(connection);
     }
 
     public void WriteEvents(IEnumerable<IEvent> events)
