@@ -8,8 +8,10 @@ namespace Someday.Storage;
 /// </summary>
 internal static class Schema
 {
+    // APPEND-ONLY! Change the schema by adding a new migration at the end
     private static readonly string[] Migrations =
     [
+        // 1: calendars and events.
         """
         CREATE TABLE calendars (
             id        TEXT PRIMARY KEY,

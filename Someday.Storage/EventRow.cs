@@ -1,5 +1,18 @@
 namespace Someday.Storage;
 
+/// <summary>
+/// One row of the events table, with every value in its stored text form.
+/// </summary>
+/// <remarks>
+/// A row is one of the following:
+/// * a one-off event
+/// * the first occurrence of a series (`Recurrence` field is set), or
+/// * an override of one occurrence of a series (`SeriesId` and `RecurrenceId` are set).
+/// A canceled override has only its identity, Kind, and CalendarSystem.
+/// All-day events use StartDate and EndDate; timed events use the StartLocal, StartOffset, StartZone group and its
+/// End counterpart.
+/// All dates in a row, including RecurrenceId, are in the row's CalendarSystem.
+/// </remarks>
 internal sealed record EventRow
 {
     public const string TimedKind = "timed";

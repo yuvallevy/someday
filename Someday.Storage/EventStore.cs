@@ -68,6 +68,14 @@ public sealed class EventStore
     /// <summary>
     /// Replaces every event in the calendar with the given ones, in one transaction.
     /// </summary>
+    /// <remarks>
+    /// Someday event IDs should stay the same across replacements.
+    /// If an event's remote ID is already stored, its Someday ID similarly stays intact;
+    /// an override keeps its ID as long as its series and original date are the same.
+    /// New events are stored under their own ID, which is similarly kept stable.
+    /// Events no longer present are deleted along with their overrides.
+    /// No local editing yet; once that is implemented, unsent local changes must be kept here instead of replaced.
+    /// </remarks>
     public void WriteEvents(Guid calendarId, IEnumerable<RemoteEvent> events)
     {
         using var connection = Open();
