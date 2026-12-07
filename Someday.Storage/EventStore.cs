@@ -39,6 +39,33 @@ public sealed class EventStore
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
 
+        // Remember the ids already stored, then start from an empty calendar.
+        var idsByRemoteId = new Dictionary<string, Guid>();
+        var overrideIds = new Dictionary<(Guid SeriesId, string RecurrenceId), Guid>();
+        using (var select = connection.CreateCommand())
+        {
+            select.CommandText =
+                "SELECT id, remote_id, series_id, recurrence_id FROM events";
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+            {
+                var id = Guid.Parse(reader.GetString(0));
+
+                if (!reader.IsDBNull(1))
+                {
+                    var remoteId = reader.GetString(1);
+                    idsByRemoteId[remoteId] = id;
+                }
+
+                if (!reader.IsDBNull(2))
+                {
+                    var seriesId = Guid.Parse(reader.GetString(2));
+                    var recurrenceId = reader.GetString(3);
+                    overrideIds[(seriesId, recurrenceId)] = id;
+                }
+            }
+        }
+
         using (var delete = connection.CreateCommand())
         {
             delete.CommandText = "DELETE FROM events WHERE 1 = 1";
@@ -54,12 +81,11 @@ public sealed class EventStore
 
         foreach (var remoteEvent in events)
         {
-            var rows = EventRowMapper.ToRows(remoteEvent);
-            foreach (var row in rows)
-            {
-                Insert(insert, row);
-                Console.WriteLine($"Inserted event row {row.Id} ({row.SeriesId?.ToString() ?? "no series"})");
-            }
+            var id = idsByRemoteId.GetValueOrDefault(remoteEvent.RemoteId, remoteEvent.Event.Id);
+            var rows = EventRowMapper.ToRows(remoteEvent, id,
+                (seriesId, recurrenceId) =>
+                    overrideIds.TryGetValue((seriesId, recurrenceId), out var existing) ? existing : null);
+            foreach (var row in rows) Insert(insert, row);
         }
 
         transaction.Commit();

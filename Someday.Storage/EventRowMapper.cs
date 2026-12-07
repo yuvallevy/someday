@@ -7,6 +7,12 @@ using Someday.Core.Recurrence;
 
 namespace Someday.Storage;
 
+/// <summary>
+/// A function that returns the ID of an existing row for a recurring event override,
+/// if one exists.
+/// </summary>
+internal delegate Guid? ExistingIdFn(Guid seriesId, string recurrenceId);
+
 internal static class EventRowMapper
 {
     private static readonly LocalTimePattern TimePattern =
@@ -16,35 +22,36 @@ internal static class EventRowMapper
 
     /// <summary>
     /// Converts an event to a set of rows representing itself and its overrides, if any.
+    /// Receives an ID and a function returning existing IDs for overrides so that IDs are preserved across edits.
     /// </summary>
-    public static IEnumerable<EventRow> ToRows(RemoteEvent remote)
+    public static IEnumerable<EventRow> ToRows(RemoteEvent remote, Guid id, ExistingIdFn existingOverrideId)
     {
-        var seriesRow = ToRow(remote.Event) with { RemoteId = remote.RemoteId, ETag = remote.ETag };
+        var seriesRow = ToRow(remote.Event, id) with { RemoteId = remote.RemoteId, ETag = remote.ETag };
         IEnumerable<EventRow> overrideRows = remote.Event switch
         {
             // If the event is recurring, derive rows for its overrides
-            TimedEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow),
-            AllDayEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow),
+            TimedEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow, existingOverrideId),
+            AllDayEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow, existingOverrideId),
             // If the event is not recurring, there are no overrides to worry about, just the event itself
             _ => []
         };
         return [seriesRow, .. overrideRows];
     }
 
-    private static EventRow ToRow(IEvent evt) => evt switch
+    private static EventRow ToRow(IEvent evt, Guid id) => evt switch
     {
-        TimedEvent timed => TimedRow(timed),
-        AllDayEvent allDay => AllDayRow(allDay),
+        TimedEvent timed => TimedRow(timed, id),
+        AllDayEvent allDay => AllDayRow(allDay, id),
         _ => throw new NotSupportedException($"Events of type '{evt.GetType().Name}' can't be stored.")
     };
 
-    private static EventRow TimedRow(TimedEvent evt)
+    private static EventRow TimedRow(TimedEvent evt, Guid id)
     {
         var calendar = evt.StartTime.Calendar;
         var end = evt.EndTime.WithCalendar(calendar);
         return new EventRow
         {
-            Id = evt.Id,
+            Id = id,
             Kind = EventRow.TimedKind,
             Name = evt.Name,
             Description = evt.Description,
@@ -59,12 +66,12 @@ internal static class EventRowMapper
         };
     }
 
-    private static EventRow AllDayRow(AllDayEvent evt)
+    private static EventRow AllDayRow(AllDayEvent evt, Guid id)
     {
         var calendar = evt.StartDate.Calendar;
         return new EventRow
         {
-            Id = evt.Id,
+            Id = id,
             Kind = EventRow.AllDayKind,
             Name = evt.Name,
             Description = evt.Description,
@@ -79,7 +86,7 @@ internal static class EventRowMapper
     /// Returns one row for each override of a recurring event, with the series row as the base.
     /// </summary>
     private static IEnumerable<EventRow> OverrideRows<TEvent>(
-        IReadOnlyDictionary<LocalDate, TEvent?> overrides, EventRow seriesRow)
+        IReadOnlyDictionary<LocalDate, TEvent?> overrides, EventRow seriesRow, ExistingIdFn existingId)
         where TEvent : class, IEvent
     {
         foreach (var (originalDate, overrideEvent) in overrides)
@@ -89,7 +96,7 @@ internal static class EventRowMapper
                 var recurrenceId = FormatDate(originalDate.WithCalendar(CalendarOf(seriesRow.CalendarSystem)));
                 yield return new EventRow
                 {
-                    Id = Guid.CreateVersion7(),
+                    Id = existingId(seriesRow.Id, recurrenceId) ?? Guid.CreateVersion7(),
                     SeriesId = seriesRow.Id,
                     RecurrenceId = recurrenceId,
                     Canceled = true,
@@ -100,7 +107,8 @@ internal static class EventRowMapper
             else
             {
                 var recurrenceId = FormatDate(originalDate.WithCalendar(CalendarSystemOf(overrideEvent)));
-                yield return ToRow(overrideEvent) with
+                var id = existingId(seriesRow.Id, recurrenceId) ?? overrideEvent.Id;
+                yield return ToRow(overrideEvent, id) with
                 {
                     SeriesId = seriesRow.Id,
                     RecurrenceId = recurrenceId,
