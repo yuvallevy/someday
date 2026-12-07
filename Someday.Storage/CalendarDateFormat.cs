@@ -69,10 +69,55 @@ internal static class CalendarDateFormat
     }
 
     /// <summary>
+    /// Reads a date written by FormatDate, in the given calendar system.
+    /// </summary>
+    public static LocalDate ParseDate(string text, CalendarSystem calendar)
+    {
+        var parts = text.Split('-');
+        if (parts.Length != 3 ||
+            !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var year) ||
+            !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var day))
+            throw new FormatException($"Malformed date '{text}'.");
+
+        var month = RScaleMonth.Parse(parts[1]);
+        var monthIndex = RScale.MonthIndex(calendar, year, month)
+            ?? throw new FormatException($"Month {month} does not occur in year {year} of '{calendar.Id}'.");
+        if (day < 1 || day > calendar.GetDaysInMonth(year, monthIndex))
+            throw new FormatException($"Day {day} does not occur in month {month} of year {year} of '{calendar.Id}'.");
+        return new LocalDate(year, monthIndex, day, calendar);
+    }
+
+    /// <summary>
     /// Writes a wall-clock date-time in its own calendar system, e.g. "5787-05L-14T19:00:00".
     /// </summary>
     public static string FormatDateTime(LocalDateTime dateTime) =>
         FormatDate(dateTime.Date) + "T" + TimePattern.Format(dateTime.TimeOfDay);
 
+    /// <summary>
+    /// Reads a date-time written by FormatDateTime, in the given calendar system.
+    /// </summary>
+    public static LocalDateTime ParseDateTime(string text, CalendarSystem calendar)
+    {
+        var separator = text.IndexOf('T');
+        if (separator < 0) throw new FormatException($"Malformed date-time '{text}'.");
+        return ParseDate(text[..separator], calendar) + TimePattern.Parse(text[(separator + 1)..]).GetValueOrThrow();
+    }
+
     public static string FormatOffset(Offset offset) => OffsetPattern.Format(offset);
+
+    public static Offset ParseOffset(string text) => OffsetPattern.Parse(text).GetValueOrThrow();
+
+    /// <summary>
+    /// Places a stored wall-clock time back in its time zone, using the offset it had when stored to choose between
+    /// the two candidates in a repeated hour (when clocks go back). A time in a skipped hour (when clocks go forward,
+    /// possible if the zone's rules changed since it was stored) is moved forward by the length of the gap.
+    /// </summary>
+    public static ZonedDateTime ToZoned(LocalDateTime dateTime, DateTimeZone zone, Offset storedOffset) =>
+        dateTime.InZone(zone, Resolvers.CreateMappingResolver(
+            (earlier, later) => later.Offset == storedOffset ? later : earlier,
+            Resolvers.ReturnForwardShifted));
+
+    public static DateTimeZone ZoneOf(string id) =>
+        DateTimeZoneProviders.Tzdb.GetZoneOrNull(id)
+        ?? (id == DateTimeZone.Utc.Id ? DateTimeZone.Utc : throw new FormatException($"Unknown time zone '{id}'."));
 }
