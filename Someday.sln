@@ -16,6 +16,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Someday.Sync.Tests", "Somed
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Someday.Storage", "Someday.Storage\Someday.Storage.csproj", "{279C050C-3AF5-44E6-AF37-4F1A5BCE1D7E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Someday.Storage.Tests", "Someday.Storage.Tests\Someday.Storage.Tests.csproj", "{DAC6AE55-13C0-48F6-AB2D-566301E70887}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,5 +56,9 @@ Global
 		{279C050C-3AF5-44E6-AF37-4F1A5BCE1D7E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{279C050C-3AF5-44E6-AF37-4F1A5BCE1D7E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{279C050C-3AF5-44E6-AF37-4F1A5BCE1D7E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DAC6AE55-13C0-48F6-AB2D-566301E70887}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DAC6AE55-13C0-48F6-AB2D-566301E70887}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DAC6AE55-13C0-48F6-AB2D-566301E70887}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DAC6AE55-13C0-48F6-AB2D-566301E70887}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
