@@ -1,6 +1,7 @@
 using Google.Apis.Calendar.v3.Data;
 using NodaTime;
 using NodaTime.Text;
+using Someday.Core;
 using Someday.Core.EventTypes;
 using Someday.Core.Recurrence;
 
@@ -30,7 +31,11 @@ internal static class GoogleEventMapper
 
     private static readonly LocalDatePattern IsoDate = LocalDatePattern.Iso;
 
-    public sealed record Result(IReadOnlyList<IEvent> Events, IReadOnlyList<string> UnsupportedSeriesIds);
+    /// <summary>
+    /// The mapped events, each with the id and ETag of the Google event it came from, plus the ids of series that
+    /// could not be mapped.
+    /// </summary>
+    public sealed record Result(IReadOnlyList<RemoteEvent> Events, IReadOnlyList<string> UnsupportedSeriesIds);
 
     public static Result Map(IEnumerable<Event> googleEvents)
     {
@@ -40,7 +45,7 @@ internal static class GoogleEventMapper
             .Where(googleEvent => googleEvent.RecurringEventId is not null)
             .ToLookup(googleEvent => googleEvent.RecurringEventId);
 
-        var events = new List<IEvent>();
+        var events = new List<RemoteEvent>();
         var unsupportedSeriesIds = new List<string>();
         foreach (var googleEvent in allEvents)
         {
@@ -61,7 +66,7 @@ internal static class GoogleEventMapper
             // but the mapper doesn't assume its input is a whole calendar.
             else if (googleEvent.RecurringEventId is not { } seriesId || !seriesIds.Contains(seriesId))
             {
-                if (MapSingleEvent(googleEvent) is { } somedayEvent) events.Add(somedayEvent);
+                if (MapStandalone(googleEvent) is { } remoteEvent) events.Add(remoteEvent);
             }
         }
 
@@ -71,12 +76,22 @@ internal static class GoogleEventMapper
     /// <summary>
     /// Maps an event on its own, ignoring any recurrence. Returns null for canceled or malformed events.
     /// </summary>
-    public static IEvent? MapSingleEvent(Event googleEvent) =>
+    private static IEvent? MapSingleEvent(Event googleEvent) =>
         googleEvent.Status switch
         {
             Canceled => null,
             _ => googleEvent.Start?.Date is not null ? ToAllDayEvent(googleEvent) : ToTimedEvent(googleEvent)
         };
+
+    /// <summary>
+    /// Maps an event on its own, ignoring any recurrence, together with its Google id and ETag.
+    /// Returns null for canceled or malformed events.
+    /// </summary>
+    public static RemoteEvent? MapStandalone(Event googleEvent) =>
+        MapSingleEvent(googleEvent) is { } somedayEvent ? ToRemote(googleEvent, somedayEvent) : null;
+
+    private static RemoteEvent ToRemote(Event googleEvent, IEvent somedayEvent) =>
+        new(googleEvent.Id, googleEvent.ETag, somedayEvent);
 
     private static bool IsSeries(Event googleEvent) => googleEvent.Recurrence is { Count: > 0 };
 
@@ -85,7 +100,7 @@ internal static class GoogleEventMapper
     /// Also returns any instances that can't be overrides because they changed between all-day and timed;
     /// those stand alone, and the occurrence they replace is canceled.
     /// </summary>
-    private static IEnumerable<IEvent> MapSeries(Event series, IEnumerable<Event> instances)
+    private static IEnumerable<RemoteEvent> MapSeries(Event series, IEnumerable<Event> instances)
     {
         switch (MapSingleEvent(series))
         {
@@ -93,31 +108,31 @@ internal static class GoogleEventMapper
             {
                 var set = RecurrenceLineParser.ParseForAllDayEvent(series.Recurrence);
                 var (overrides, standalone) = MapInstances<AllDayEvent>(instances, zone: null);
-                return [primary with { Recurrence = new Recurrence<AllDayEvent>(set, overrides) }, .. standalone];
+                return [ToRemote(series, primary with { Recurrence = new Recurrence<AllDayEvent>(set, overrides) }), .. standalone];
             }
             case TimedEvent primary:
             {
                 var set = RecurrenceLineParser.ParseForTimedEvent(series.Recurrence, primary.StartTime);
                 var (overrides, standalone) = MapInstances<TimedEvent>(instances, primary.StartTime.Zone);
-                return [primary with { Recurrence = new Recurrence<TimedEvent>(set, overrides) }, .. standalone];
+                return [ToRemote(series, primary with { Recurrence = new Recurrence<TimedEvent>(set, overrides) }), .. standalone];
             }
             default:
                 throw new FormatException($"Recurring event '{series.Id}' has no usable start and end.");
         }
     }
 
-    private static (Dictionary<LocalDate, TEvent?> Overrides, List<IEvent> Standalone) MapInstances<TEvent>(
+    private static (Dictionary<LocalDate, TEvent?> Overrides, List<RemoteEvent> Standalone) MapInstances<TEvent>(
         IEnumerable<Event> instances, DateTimeZone? zone)
         where TEvent : class, IEvent
     {
         var overrides = new Dictionary<LocalDate, TEvent?>();
-        var standalone = new List<IEvent>();
+        var standalone = new List<RemoteEvent>();
         foreach (var instance in instances)
         {
             var originalDate = OriginalDate(instance, zone);
             var somedayEvent = MapSingleEvent(instance);
             overrides[originalDate] = somedayEvent as TEvent; // Null for canceled instances
-            if (somedayEvent is not null and not TEvent) standalone.Add(somedayEvent);
+            if (somedayEvent is not null and not TEvent) standalone.Add(ToRemote(instance, somedayEvent));
         }
         return (overrides, standalone);
     }

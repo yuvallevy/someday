@@ -1,6 +1,7 @@
 using System.Globalization;
 using NodaTime;
 using NodaTime.Text;
+using Someday.Core;
 using Someday.Core.EventTypes;
 using Someday.Core.Recurrence;
 
@@ -16,10 +17,10 @@ internal static class EventRowMapper
     /// <summary>
     /// Converts an event to a set of rows representing itself and its overrides, if any.
     /// </summary>
-    public static IEnumerable<EventRow> ToRows(IEvent evt)
+    public static IEnumerable<EventRow> ToRows(RemoteEvent remote)
     {
-        var seriesRow = ToRow(evt);
-        IEnumerable<EventRow> overrideRows = evt switch
+        var seriesRow = ToRow(remote.Event) with { RemoteId = remote.RemoteId, ETag = remote.ETag };
+        IEnumerable<EventRow> overrideRows = remote.Event switch
         {
             // If the event is recurring, derive rows for its overrides
             TimedEvent { Recurrence: { } recurrence } => OverrideRows(recurrence.Overrides, seriesRow),

@@ -34,6 +34,9 @@ internal static class Schema
             end_zone        TEXT,
             -- iCalendar RRULE, RDATE, and EXDATE lines, newline-separated
             recurrence      TEXT,
+            -- The provider's id and version; null for local events and for overrides
+            remote_id       TEXT,
+            etag            TEXT,
             CHECK ((series_id IS NULL) = (recurrence_id IS NULL))
         );
         CREATE UNIQUE INDEX events_override ON events (series_id, recurrence_id) WHERE series_id IS NOT NULL;

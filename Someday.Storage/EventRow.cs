@@ -22,4 +22,6 @@ internal sealed record EventRow
     public string? StartZone { get; init; }
     public string? EndZone { get; init; }
     public string? Recurrence { get; init; }
+    public string? RemoteId { get; init; }
+    public string? ETag { get; init; }
 }

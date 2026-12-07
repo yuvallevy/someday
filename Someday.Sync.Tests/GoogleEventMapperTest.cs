@@ -22,10 +22,11 @@ public class GoogleEventMapperTest
         ]);
 
         // Canceled events are dropped - only "Bookbinding class" and "Polar expedition" remain
-        Assert.Equal(["Bookbinding class", "Polar expedition"], result.Events.Select(evt => evt.Name));
+        Assert.Equal(["Bookbinding class", "Polar expedition"], result.Events.Select(remote => remote.Event.Name));
+        Assert.Equal(["a", "b"], result.Events.Select(remote => remote.RemoteId));
         // No unsupported series in this test
         Assert.Empty(result.UnsupportedSeriesIds);
-        var allDayEvent = Assert.IsType<AllDayEvent>(result.Events[1]);
+        var allDayEvent = Assert.IsType<AllDayEvent>(result.Events[1].Event);
         Assert.Equal(allDayEvent.StartDate, allDayEvent.EndDate); // Google's exclusive end date becomes inclusive
     }
 
@@ -38,7 +39,7 @@ public class GoogleEventMapperTest
 
         var result = GoogleEventMapper.Map([series]);
 
-        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
+        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events).Event);
         var recurrence = Assert.IsType<Recurrence<TimedEvent>>(primary.Recurrence);
         Assert.Empty(recurrence.Set.ExcludedDates);
 
@@ -76,7 +77,7 @@ public class GoogleEventMapperTest
 
         var result = GoogleEventMapper.Map([series, moved, canceled]);
 
-        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
+        var primary = Assert.IsType<TimedEvent>(Assert.Single(result.Events).Event);
         var recurrence = Assert.IsType<Recurrence<TimedEvent>>(primary.Recurrence);
         Assert.Equal([new LocalDate(2026, 11, 23)], recurrence.Set.ExcludedDates);
         Assert.Equal("Study on the Gospels (moved)", recurrence.Overrides[new LocalDate(2026, 11, 9)]!.Name);
@@ -107,7 +108,7 @@ public class GoogleEventMapperTest
 
         var result = GoogleEventMapper.Map([moved]);
 
-        var standalone = Assert.IsType<TimedEvent>(Assert.Single(result.Events));
+        var standalone = Assert.IsType<TimedEvent>(Assert.Single(result.Events).Event);
         Assert.Null(standalone.Recurrence);
     }
 
@@ -124,7 +125,7 @@ public class GoogleEventMapperTest
 
         // the hourly event is reported separately
         Assert.Equal(["s"], result.UnsupportedSeriesIds);
-        Assert.Equal(["Meeting"], result.Events.Select(evt => evt.Name));
+        Assert.Equal(["Meeting"], result.Events.Select(remote => remote.Event.Name));
     }
 
     [Fact]
@@ -139,9 +140,11 @@ public class GoogleEventMapperTest
         var result = GoogleEventMapper.Map([series, timed]);
 
         Assert.Equal(2, result.Events.Count);
-        var primary = Assert.IsType<AllDayEvent>(result.Events[0]);
+        var primary = Assert.IsType<AllDayEvent>(result.Events[0].Event);
+        Assert.Equal("s", result.Events[0].RemoteId);
         Assert.Null(primary.Recurrence!.Overrides[new LocalDate(2026, 11, 3)]);
-        Assert.Equal("Gym at 7", Assert.IsType<TimedEvent>(result.Events[1]).Name);
+        Assert.Equal("Gym at 7", Assert.IsType<TimedEvent>(result.Events[1].Event).Name);
+        Assert.Equal("s_20261103", result.Events[1].RemoteId);
         Assert.Equal(
             [new LocalDate(2026, 11, 2), new LocalDate(2026, 11, 4)],
             RecurrenceExpander.Expand(primary, new LocalDate(2026, 11, 1), new LocalDate(2026, 11, 7))

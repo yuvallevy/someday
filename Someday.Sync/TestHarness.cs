@@ -20,7 +20,7 @@ public static class TestHarness
 
         var googleCalendarClient = new GoogleCalendarClient(credential);
 
-        await foreach (var somedayEvent in googleCalendarClient.FetchCalendarEvents())
+        await foreach (var (_, _, somedayEvent) in googleCalendarClient.FetchCalendarEvents())
         {
             if (somedayEvent is TimedEvent timedEvent)
             {

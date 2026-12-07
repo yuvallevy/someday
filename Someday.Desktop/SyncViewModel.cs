@@ -144,8 +144,9 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             using var client = new GoogleCalendarClient(credential);
-            events = await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync(fetch.Token);
-            await Task.Run(() => store.WriteEvents(events), fetch.Token);
+            var fetched = await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync(fetch.Token);
+            events = fetched.Select(e => e.Event).ToList();
+            await Task.Run(() => store.WriteEvents(fetched), fetch.Token);
             // The fetch may have finished just as a newer one cancelled it
             // Its result is stale either way, so we throw on any cancellation regardless
             fetch.Token.ThrowIfCancellationRequested();

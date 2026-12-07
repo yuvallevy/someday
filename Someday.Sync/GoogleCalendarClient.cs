@@ -3,7 +3,7 @@ using Google.Apis.Auth.OAuth2;
 using Google.Apis.Calendar.v3;
 using Google.Apis.Calendar.v3.Data;
 using NodaTime;
-using Someday.Core.EventTypes;
+using Someday.Core;
 
 namespace Someday.Sync;
 
@@ -40,7 +40,7 @@ public sealed class GoogleCalendarClient : IDisposable
     /// Series Someday can't represent are expanded by Google instead, but only within a fixed window around now,
     /// since such a series may never end. Their occurrences outside that window are not returned.
     /// </remarks>
-    public async IAsyncEnumerable<IEvent> FetchCalendarEvents(
+    public async IAsyncEnumerable<RemoteEvent> FetchCalendarEvents(
         string calendarId = "primary",
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -59,8 +59,8 @@ public sealed class GoogleCalendarClient : IDisposable
         } while (pageToken is not null);
 
         var result = GoogleEventMapper.Map(googleEvents);
-        foreach (var somedayEvent in result.Events)
-            yield return somedayEvent;
+        foreach (var remoteEvent in result.Events)
+            yield return remoteEvent;
 
         // Fall back to Google's own expansion for series whose recurrence Someday can't represent.
         var now = SystemClock.Instance.GetCurrentInstant();
@@ -76,7 +76,7 @@ public sealed class GoogleCalendarClient : IDisposable
     /// <summary>
     /// Returns the occurrences of a recurring event in the given range, as expanded by Google, as one-off events.
     /// </summary>
-    private async IAsyncEnumerable<IEvent> FetchInstances(
+    private async IAsyncEnumerable<RemoteEvent> FetchInstances(
         string calendarId,
         string seriesId,
         Instant fromTime,
@@ -94,7 +94,7 @@ public sealed class GoogleCalendarClient : IDisposable
             var response = await request.ExecuteAsync(cancellationToken);
             foreach (var instance in response.Items ?? [])
             {
-                if (GoogleEventMapper.MapSingleEvent(instance) is { } somedayEvent) yield return somedayEvent;
+                if (GoogleEventMapper.MapStandalone(instance) is { } remoteEvent) yield return remoteEvent;
             }
             pageToken = response.NextPageToken;
         } while (pageToken is not null);

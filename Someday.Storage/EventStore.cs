@@ -1,5 +1,5 @@
 using Microsoft.Data.Sqlite;
-using Someday.Core.EventTypes;
+using Someday.Core;
 
 namespace Someday.Storage;
 
@@ -14,7 +14,7 @@ public sealed class EventStore
     [
         "id", "series_id", "recurrence_id", "canceled", "kind", "name", "description",
         "calendar_system", "start_date", "end_date", "start_local", "start_offset", "start_zone",
-        "end_local", "end_offset", "end_zone", "recurrence"
+        "end_local", "end_offset", "end_zone", "recurrence", "remote_id", "etag"
     ];
 
     private readonly string _connectionString;
@@ -34,7 +34,7 @@ public sealed class EventStore
         Schema.Migrate(connection);
     }
 
-    public void WriteEvents(IEnumerable<IEvent> events)
+    public void WriteEvents(IEnumerable<RemoteEvent> events)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -52,9 +52,9 @@ public sealed class EventStore
         foreach (var column in EventColumns) insert.Parameters.Add(new SqliteParameter { ParameterName = "$" + column });
         insert.Prepare();
 
-        foreach (var evt in events)
+        foreach (var remoteEvent in events)
         {
-            var rows = EventRowMapper.ToRows(evt);
+            var rows = EventRowMapper.ToRows(remoteEvent);
             foreach (var row in rows)
             {
                 Insert(insert, row);
@@ -79,7 +79,7 @@ public sealed class EventStore
             Text(row.Id), row.SeriesId is { } seriesId ? Text(seriesId) : null, row.RecurrenceId,
             row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description,
             row.CalendarSystem, row.StartDate, row.EndDate, row.StartLocal, row.StartOffset, row.StartZone,
-            row.EndLocal, row.EndOffset, row.EndZone, row.Recurrence
+            row.EndLocal, row.EndOffset, row.EndZone, row.Recurrence, row.RemoteId, row.ETag
         ];
         for (var i = 0; i < values.Length; i++) insert.Parameters[i].Value = values[i] ?? DBNull.Value;
         insert.ExecuteNonQuery();
