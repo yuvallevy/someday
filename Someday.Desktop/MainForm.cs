@@ -5,53 +5,53 @@ namespace Someday.Desktop;
 
 public sealed class MainForm : Form
 {
-    private readonly MenuBar menuBar = new();
-    private readonly CalendarHeaderView header = new();
-    private readonly DaySpanView daySpanView = new();
-    private readonly Panel host = new();
-    private readonly Button connectButton = new() { Text = "Connect Google Calendar" };
-    private readonly Label statusLabel = new() { TextAlignment = TextAlignment.Center };
-    private readonly Control placeholder;
+    private readonly MenuBar _menuBar = new();
+    private readonly CalendarHeaderView _header = new();
+    private readonly DaySpanView _daySpanView = new();
+    private readonly Panel _host = new();
+    private readonly Button _connectButton = new() { Text = "Connect Google Calendar" };
+    private readonly Label _statusLabel = new() { TextAlignment = TextAlignment.Center };
+    private readonly Control _placeholder;
 
     // The header stays fixed while the view below it is swapped (week now; month and day views later)
-    private readonly Panel viewHost = new();
-    private readonly Control calendarLayout;
+    private readonly Panel _viewHost = new();
+    private readonly Control _calendarLayout;
 
     public MainForm()
     {
         SetUpMenuBar();
-        
-        header.BindDataContext(c => c.VisibleDateRange, (MainViewModel vm) => vm.VisibleDateRange,
-            DualBindingMode.OneWay);
-        header.BindDataContext(c => c.AvailableCalendars, (MainViewModel vm) => vm.AvailableCalendars,
-            DualBindingMode.OneWay);
-        header.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.Calendar, DualBindingMode.OneWay);
 
-        header.TodayClicked += GoToToday;
-        header.PreviousClicked += GoToPrevious;
-        header.NextClicked += GoToNext;
-        header.CalendarSelected += (_, calendar) =>
+        _header.BindDataContext(c => c.VisibleDateRange, (MainViewModel vm) => vm.VisibleDateRange,
+            DualBindingMode.OneWay);
+        _header.BindDataContext(c => c.AvailableCalendars, (MainViewModel vm) => vm.AvailableCalendars,
+            DualBindingMode.OneWay);
+        _header.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.Calendar, DualBindingMode.OneWay);
+
+        _header.TodayClicked += GoToToday;
+        _header.PreviousClicked += GoToPrevious;
+        _header.NextClicked += GoToNext;
+        _header.CalendarSelected += (_, calendar) =>
         {
             if (DataContext is MainViewModel viewModel) viewModel.Calendar = calendar;
         };
 
-        daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
-        daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
-        daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
-        daySpanView.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.Calendar, DualBindingMode.OneWay);
+        _daySpanView.BindDataContext(c => c.Events, (MainViewModel vm) => vm.Events, DualBindingMode.OneWay);
+        _daySpanView.BindDataContext(c => c.TimeZone, (MainViewModel vm) => vm.TimeZone, DualBindingMode.OneWay);
+        _daySpanView.BindDataContext(c => c.StartDate, (MainViewModel vm) => vm.StartDate, DualBindingMode.OneWay);
+        _daySpanView.BindDataContext(c => c.Calendar, (MainViewModel vm) => vm.Calendar, DualBindingMode.OneWay);
 
-        viewHost.Content = daySpanView;
-        calendarLayout = new TableLayout
+        _viewHost.Content = _daySpanView;
+        _calendarLayout = new TableLayout
         {
             Rows =
             {
-                header,
-                new TableRow(viewHost) { ScaleHeight = true }
+                _header,
+                new TableRow(_viewHost) { ScaleHeight = true }
             }
         };
 
         // async void because an event handler has nowhere to return a Task to
-        connectButton.Click += async (_, _) =>
+        _connectButton.Click += async (_, _) =>
         {
             if (DataContext is MainViewModel viewModel)
             {
@@ -59,18 +59,18 @@ public sealed class MainForm : Form
             }
         };
 
-        placeholder = new StackLayout
+        _placeholder = new StackLayout
         {
             Orientation = Orientation.Vertical,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             Spacing = 10,
-            Items = { statusLabel, connectButton }
+            Items = { _statusLabel, _connectButton }
         };
 
         Title = "Someday";
         ClientSize = new Size(700, 400);
-        Content = host;
+        Content = _host;
     }
 
     private void GoToToday(object? o, EventArgs eventArgs) => (DataContext as MainViewModel)?.GoToToday();
@@ -98,12 +98,12 @@ public sealed class MainForm : Form
 
     private void Render(MainViewModel viewModel)
     {
-        statusLabel.Text = viewModel.Sync.StatusMessage;
+        _statusLabel.Text = viewModel.Sync.StatusMessage;
 
         // Only offer the sign-in button when signed out
-        connectButton.Visible = viewModel.Sync.State is CalendarSyncState.SignedOut;
+        _connectButton.Visible = viewModel.Sync.State is CalendarSyncState.SignedOut;
 
-        host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? calendarLayout : placeholder;
+        _host.Content = viewModel.Sync.State is CalendarSyncState.Ready ? _calendarLayout : _placeholder;
     }
 
     private void SetUpMenuBar()
@@ -119,11 +119,11 @@ public sealed class MainForm : Form
                 new ButtonMenuItem(GoToPrevious)
                     { Text = "Previous time frame", Shortcut = Application.Instance.CommonModifier | Keys.Left },
                 new ButtonMenuItem(GoToNext)
-                    { Text = "Next week", Shortcut = Application.Instance.CommonModifier | Keys.Right },
+                    { Text = "Next week", Shortcut = Application.Instance.CommonModifier | Keys.Right }
             }
         };
-        menuBar.Items.Add(menuItem);
+        _menuBar.Items.Add(menuItem);
 
-        Menu = menuBar;
+        Menu = _menuBar;
     }
 }

@@ -17,11 +17,11 @@ public sealed class GoogleCalendarClient : IDisposable
     private const int FallbackDaysBack = 365;
     private const int FallbackDaysAhead = 2 * 365;
 
-    private readonly CalendarService service;
+    private readonly CalendarService _service;
 
     public GoogleCalendarClient(UserCredential credential)
     {
-        service = new CalendarService(new Google.Apis.Services.BaseClientService.Initializer
+        _service = new CalendarService(new Google.Apis.Services.BaseClientService.Initializer
         {
             HttpClientInitializer = credential,
             ApplicationName = "Someday"
@@ -49,7 +49,7 @@ public sealed class GoogleCalendarClient : IDisposable
         string? pageToken = null;
         do // pageToken will be null on the first iteration
         {
-            var request = service.Events.List(calendarId);
+            var request = _service.Events.List(calendarId);
             request.MaxResults = MaxPageSize;
             request.SingleEvents = false; // Get series, not occurrences
             request.PageToken = pageToken;
@@ -86,7 +86,7 @@ public sealed class GoogleCalendarClient : IDisposable
         string? pageToken = null;
         do
         {
-            var request = service.Events.Instances(calendarId, seriesId);
+            var request = _service.Events.Instances(calendarId, seriesId);
             request.MaxResults = MaxPageSize;
             request.TimeMinDateTimeOffset = fromTime.ToDateTimeOffset();
             request.TimeMaxDateTimeOffset = toTime.ToDateTimeOffset();
@@ -100,5 +100,5 @@ public sealed class GoogleCalendarClient : IDisposable
         } while (pageToken is not null);
     }
 
-    public void Dispose() => service.Dispose();
+    public void Dispose() => _service.Dispose();
 }

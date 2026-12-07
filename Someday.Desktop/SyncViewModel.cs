@@ -22,19 +22,19 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     private const string GoogleProvider = "google";
     private const string PrimaryCalendar = "primary";
 
-    private readonly string clientSecretsPath;
-    private readonly CancellationTokenSource shutdown = new();
+    private readonly string _clientSecretsPath;
+    private readonly CancellationTokenSource _shutdown = new();
 
-    private GoogleCalendarAuth? auth;
-    private UserCredential? credential;
+    private GoogleCalendarAuth? _auth;
+    private UserCredential? _credential;
 
-    private EventStore? store;  // Null if the database can't be opened
+    private EventStore? _store;  // Null if the database can't be opened
 
-    private CancellationTokenSource? currentFetch;
+    private CancellationTokenSource? _currentFetch;
 
     public SyncViewModel(string clientSecretsPath)
     {
-        this.clientSecretsPath = clientSecretsPath;
+        _clientSecretsPath = clientSecretsPath;
     }
 
     public event Action<EventCollection>? EventsLoaded;
@@ -67,16 +67,16 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public async Task StartAsync()
     {
-        if (!File.Exists(clientSecretsPath))
+        if (!File.Exists(_clientSecretsPath))
         {
-            Fail($"No OAuth client file at '{clientSecretsPath}'.");
+            Fail($"No OAuth client file at '{_clientSecretsPath}'.");
             return;
         }
 
         try
         {
-            auth = await GoogleCalendarAuth.CreateAsync(clientSecretsPath, cancellationToken: shutdown.Token);
-            credential = await auth.TryRestoreAsync(shutdown.Token);
+            _auth = await GoogleCalendarAuth.CreateAsync(_clientSecretsPath, cancellationToken: _shutdown.Token);
+            _credential = await _auth.TryRestoreAsync(_shutdown.Token);
         }
         catch (OperationCanceledException)
         {
@@ -84,11 +84,11 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception)
         {
-            Fail($"Could not read '{clientSecretsPath}': {exception.Message}", exception);
+            Fail($"Could not read '{_clientSecretsPath}': {exception.Message}", exception);
             return;
         }
 
-        if (credential is null)
+        if (_credential is null)
         {
             State = CalendarSyncState.SignedOut;
             StatusMessage = "Connect your Google account to see your calendar.";
@@ -113,14 +113,14 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public async Task SignInAsync()
     {
-        if (auth is null || State is CalendarSyncState.Authorizing or CalendarSyncState.Loading) return;
+        if (_auth is null || State is CalendarSyncState.Authorizing or CalendarSyncState.Loading) return;
 
         State = CalendarSyncState.Authorizing;
         StatusMessage = "Finish signing in in your browser...";
 
         try
         {
-            credential = await auth.AuthorizeAsync(shutdown.Token);
+            _credential = await _auth.AuthorizeAsync(_shutdown.Token);
         }
         catch (OperationCanceledException)
         {
@@ -148,10 +148,10 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             // Off the UI thread: opening may create or migrate the database, and loading reads every event.
             var (opened, saved) = await Task.Run(() =>
             {
-                var eventStore = store ?? new EventStore(EventStore.DefaultPath);
+                var eventStore = _store ?? new EventStore(EventStore.DefaultPath);
                 return (eventStore, eventStore.LoadAll());
             });
-            store = opened;
+            _store = opened;
             return saved;
         }
         catch (Exception exception)
@@ -166,7 +166,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private async Task LoadEventsAsync(bool showLoading)
     {
-        if (credential is null) return;
+        if (_credential is null) return;
 
         if (showLoading)
         {
@@ -176,14 +176,14 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
 
         // Cancel previous request, if any exists.
         // ReSharper disable once MethodHasAsyncOverload
-        currentFetch?.Cancel();
-        using var fetch = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
-        currentFetch = fetch;
+        _currentFetch?.Cancel();
+        using var fetch = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _currentFetch = fetch;
 
         IReadOnlyList<IEvent> events;
         try
         {
-            using var client = new GoogleCalendarClient(credential);
+            using var client = new GoogleCalendarClient(_credential);
             var fetched = await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync(fetch.Token);
             events = await Task.Run(() => Save(fetched), fetch.Token);
             // The fetch may have finished just as a newer one cancelled it
@@ -197,7 +197,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (TokenResponseException exception)
         {
-            credential = null;
+            _credential = null;
             State = CalendarSyncState.SignedOut;
             StatusMessage = $"Google rejected the saved sign-in ({exception.Error?.Error ?? "unknown"}). Please connect again.";
             return;
@@ -217,7 +217,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         finally
         {
             // Clear the field so a later fetch doesn't try to cancel this one after `using` has disposed it.
-            if (currentFetch == fetch) currentFetch = null;
+            if (_currentFetch == fetch) _currentFetch = null;
         }
 
         EventsLoaded?.Invoke(new EventCollection(events));
@@ -231,11 +231,11 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private IReadOnlyList<IEvent> Save(IReadOnlyList<RemoteEvent> fetched)
     {
-        if (store is null) return fetched.Select(remote => remote.Event).ToList();
+        if (_store is null) return fetched.Select(remote => remote.Event).ToList();
 
-        var calendarId = store.GetOrCreateCalendar(GoogleProvider, account: null, remoteId: PrimaryCalendar);
-        store.WriteEvents(calendarId, fetched);
-        return store.LoadAll();
+        var calendarId = _store.GetOrCreateCalendar(GoogleProvider, account: null, remoteId: PrimaryCalendar);
+        _store.WriteEvents(calendarId, fetched);
+        return _store.LoadAll();
     }
 
     private void Fail(string message, Exception? exception = null)
@@ -247,9 +247,9 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
-        shutdown.Cancel();
-        shutdown.Dispose();
-        auth?.Dispose();
+        _shutdown.Cancel();
+        _shutdown.Dispose();
+        _auth?.Dispose();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -18,7 +18,7 @@ public class GoogleEventMapperTest
         [
             Timed("a", "Bookbinding class", At(2026, 11, 2, 11), At(2026, 11, 2, 12)),
             AllDay("b", "Polar expedition", "2026-11-03", "2026-11-04"),
-            Timed("c", "Gym", At(2026, 11, 4, 9), At(2026, 11, 4, 10), status: "cancelled"),
+            Timed("c", "Gym", At(2026, 11, 4, 9), At(2026, 11, 4, 10), status: "cancelled")
         ]);
 
         // Canceled events are dropped - only "Bookbinding class" and "Polar expedition" remain

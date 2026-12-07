@@ -40,7 +40,7 @@ internal sealed class TimeColumnView : PixelLayout
     /// The format follows the current culture's settings, omitting minutes where AM/PM is present to save screen space.
     /// </summary>
     private static string CultureAwareShortTime(LocalTime time) => time.ToString(
-        CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains("h")
+        CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h')
             // if using 12-hour time, show the hour and am/pm, no minutes (e.g. "8 AM", "11 PM")
             ? "h tt"
             // if using 24-hour time, use the default pattern for this culture

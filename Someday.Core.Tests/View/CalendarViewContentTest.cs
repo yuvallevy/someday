@@ -99,7 +99,7 @@ public class CalendarViewContentTest
         )
         {
             Recurrence = new Recurrence<TimedEvent>(new RecurrenceSet(new RecurrenceRule { Frequency = Frequency.Weekly, Count = 14 }))
-        },
+        }
     ];
 
     private readonly HashSet<IEvent> _mixedCalendarRecurringEvents =

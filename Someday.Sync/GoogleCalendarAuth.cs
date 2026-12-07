@@ -16,8 +16,8 @@ public sealed class GoogleCalendarAuth : IDisposable
         "Someday",
         "GoogleTokens");
 
-    private readonly GoogleAuthorizationCodeFlow flow;
-    private readonly string userId;
+    private readonly GoogleAuthorizationCodeFlow _flow;
+    private readonly string _userId;
 
     /// <summary>
     /// Entry point for setting up authentication against the Google Calendar API.
@@ -34,8 +34,8 @@ public sealed class GoogleCalendarAuth : IDisposable
 
     private GoogleCalendarAuth(ClientSecrets secrets, string userId)
     {
-        this.userId = userId;
-        flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
+        _userId = userId;
+        _flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
         {
             ClientSecrets = secrets,
             Scopes = Scopes,
@@ -49,10 +49,10 @@ public sealed class GoogleCalendarAuth : IDisposable
     /// </summary>
     public async Task<UserCredential?> TryRestoreAsync(CancellationToken cancellationToken = default)
     {
-        var token = await flow.LoadTokenAsync(userId, cancellationToken);
+        var token = await _flow.LoadTokenAsync(_userId, cancellationToken);
 
         // An access token with no refresh token can't be renewed once it expires, so for our purposes it's unusable
-        return token?.RefreshToken is null ? null : new UserCredential(flow, userId, token);
+        return token?.RefreshToken is null ? null : new UserCredential(_flow, _userId, token);
     }
 
     /// <summary>
@@ -61,8 +61,8 @@ public sealed class GoogleCalendarAuth : IDisposable
     /// </summary>
     public async Task<UserCredential> AuthorizeAsync(CancellationToken cancellationToken = default)
     {
-        var installedApp = new AuthorizationCodeInstalledApp(flow, new LocalServerCodeReceiver());
-        return await installedApp.AuthorizeAsync(userId, cancellationToken);
+        var installedApp = new AuthorizationCodeInstalledApp(_flow, new LocalServerCodeReceiver());
+        return await installedApp.AuthorizeAsync(_userId, cancellationToken);
     }
 
     /// <summary>
@@ -71,8 +71,8 @@ public sealed class GoogleCalendarAuth : IDisposable
     public async Task SignOutAsync(UserCredential credential, CancellationToken cancellationToken = default)
     {
         await credential.RevokeTokenAsync(cancellationToken);
-        await flow.DeleteTokenAsync(userId, cancellationToken);
+        await _flow.DeleteTokenAsync(_userId, cancellationToken);
     }
 
-    public void Dispose() => flow.Dispose();
+    public void Dispose() => _flow.Dispose();
 }

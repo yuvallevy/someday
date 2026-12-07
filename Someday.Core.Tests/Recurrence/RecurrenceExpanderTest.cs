@@ -36,7 +36,7 @@ public class RecurrenceExpanderTest
         { "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5", "20261126", "20261126 20271125 20281123 20291122 20301128" },
         { "FREQ=YEARLY;BYDAY=20MO;COUNT=4", "20260518", "20260518 20270517 20280515 20290514" },
         { "FREQ=YEARLY;BYMONTHDAY=1;COUNT=6", "20260101", "20260101 20260201 20260301 20260401 20260501 20260601" },
-        { "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYDAY=-1SU;COUNT=4", "20260329", "20260329 20280326 20300331 20320328" },
+        { "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYDAY=-1SU;COUNT=4", "20260329", "20260329 20280326 20300331 20320328" }
     };
 
     [Theory]
@@ -232,7 +232,7 @@ public class RecurrenceExpanderTest
                 new Dictionary<LocalDate, AllDayEvent>
                 {
                     [new LocalDate(2026, 9, 8)] = moved,
-                    [new LocalDate(2026, 9, 15)] = null,
+                    [new LocalDate(2026, 9, 15)] = null
                 })
         };
 
