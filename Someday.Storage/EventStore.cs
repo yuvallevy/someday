@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Someday.Core;
+using Someday.Core.EventTypes;
 
 namespace Someday.Storage;
 
@@ -126,6 +127,21 @@ public sealed class EventStore
         transaction.Commit();
     }
 
+    /// <summary>
+    /// Returns every stored event, with recurring events as series and overrides.
+    /// </summary>
+    public IReadOnlyList<IEvent> LoadAll()
+    {
+        using var connection = Open();
+        using var select = connection.CreateCommand();
+        select.CommandText = $"SELECT {string.Join(", ", EventColumns)} FROM events";
+        using var reader = select.ExecuteReader();
+
+        var rows = new List<EventRow>();
+        while (reader.Read()) rows.Add(ReadRow(reader));
+        return EventRowMapper.FromRows(rows);
+    }
+
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connectionString);
@@ -144,6 +160,35 @@ public sealed class EventStore
         ];
         for (var i = 0; i < values.Length; i++) insert.Parameters[i].Value = values[i] ?? DBNull.Value;
         insert.ExecuteNonQuery();
+    }
+
+    private static EventRow ReadRow(SqliteDataReader reader)
+    {
+        // Columns are in EventColumns order.
+        string? Get(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
+        return new EventRow
+        {
+            Id = Guid.Parse(reader.GetString(0)),
+            CalendarId = Guid.Parse(reader.GetString(1)),
+            SeriesId = Get(2) is { } seriesId ? Guid.Parse(seriesId) : null,
+            RecurrenceId = Get(3),
+            Canceled = reader.GetInt64(4) != 0,
+            Kind = reader.GetString(5),
+            Name = Get(6),
+            Description = Get(7),
+            CalendarSystem = reader.GetString(8),
+            StartDate = Get(9),
+            EndDate = Get(10),
+            StartLocal = Get(11),
+            StartOffset = Get(12),
+            StartZone = Get(13),
+            EndLocal = Get(14),
+            EndOffset = Get(15),
+            EndZone = Get(16),
+            Recurrence = Get(17),
+            RemoteId = Get(18),
+            ETag = Get(19)
+        };
     }
 
     // Microsoft.Data.Sqlite stores a Guid as a 16-byte blob by default; text keeps the database readable.

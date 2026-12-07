@@ -33,6 +33,21 @@ internal static class EventRowMapper
         return [seriesRow, .. overrideRows];
     }
 
+    /// <summary>
+    /// Rebuilds events from rows, attaching each override row to its series.
+    /// </summary>
+    public static IReadOnlyList<IEvent> FromRows(IReadOnlyCollection<EventRow> rows)
+    {
+        var overridesBySeries = rows
+            .Where(row => row.SeriesId is not null)
+            .ToLookup(row => row.SeriesId!.Value);
+
+        return rows
+            .Where(row => row.SeriesId is null)
+            .Select(row => FromRow(row, overridesBySeries[row.Id]))
+            .ToList();
+    }
+
     private static EventRow ToRow(IEvent evt, Guid id, Guid calendarId) => evt switch
     {
         TimedEvent timed => TimedRow(timed, id, calendarId),
@@ -123,5 +138,74 @@ internal static class EventRowMapper
         _ => throw new NotSupportedException($"Events of type '{evt.GetType().Name}' can't be stored.")
     };
 
+    private static IEvent FromRow(EventRow row, IEnumerable<EventRow> overrideRows) => row.Kind switch
+    {
+        EventRow.TimedKind => TimedFromRow(row, overrideRows),
+        EventRow.AllDayKind => AllDayFromRow(row, overrideRows),
+        _ => throw new FormatException($"Event '{row.Id}' has unknown kind '{row.Kind}'.")
+    };
+
+    private static TimedEvent TimedFromRow(EventRow row, IEnumerable<EventRow> overrideRows)
+    {
+        var evt = SingleTimed(row);
+        if (row.Recurrence is not { } lines) return evt;
+        var set = RecurrenceLineParser.ParseForTimedEvent(ReadRecurrence(lines), evt.StartTime);
+        return evt with { Recurrence = new Recurrence<TimedEvent>(set, Overrides(overrideRows, SingleTimed)) };
+    }
+
+    private static AllDayEvent AllDayFromRow(EventRow row, IEnumerable<EventRow> overrideRows)
+    {
+        var evt = SingleAllDay(row);
+        if (row.Recurrence is not { } lines) return evt;
+        var set = RecurrenceLineParser.ParseForAllDayEvent(ReadRecurrence(lines));
+        return evt with { Recurrence = new Recurrence<AllDayEvent>(set, Overrides(overrideRows, SingleAllDay)) };
+    }
+
+    private static Dictionary<LocalDate, TEvent?> Overrides<TEvent>(
+        IEnumerable<EventRow> rows, Func<EventRow, TEvent> fromRow)
+        where TEvent : class
+    {
+        var overrides = new Dictionary<LocalDate, TEvent?>();
+        foreach (var row in rows)
+        {
+            var originalDate = ParseDate(Required(row.RecurrenceId, row, "recurrence_id"), CalendarOf(row.CalendarSystem));
+            overrides[originalDate] = row.Canceled ? null : fromRow(row);
+        }
+        return overrides;
+    }
+
+    private static TimedEvent SingleTimed(EventRow row)
+    {
+        if (row.Kind != EventRow.TimedKind)
+            throw new FormatException($"Event '{row.Id}' is '{row.Kind}', expected '{EventRow.TimedKind}'.");
+        var calendar = CalendarOf(row.CalendarSystem);
+        var start = ToZoned(
+            ParseDateTime(Required(row.StartLocal, row, "start_local"), calendar),
+            ZoneOf(Required(row.StartZone, row, "start_zone")),
+            ParseOffset(Required(row.StartOffset, row, "start_offset")));
+        var end = ToZoned(
+            ParseDateTime(Required(row.EndLocal, row, "end_local"), calendar),
+            ZoneOf(Required(row.EndZone, row, "end_zone")),
+            ParseOffset(Required(row.EndOffset, row, "end_offset")));
+        return new TimedEvent(row.Name ?? string.Empty, row.Description ?? string.Empty, start, end) { Id = row.Id };
+    }
+
+    private static AllDayEvent SingleAllDay(EventRow row)
+    {
+        if (row.Kind != EventRow.AllDayKind)
+            throw new FormatException($"Event '{row.Id}' is '{row.Kind}', expected '{EventRow.AllDayKind}'.");
+        var calendar = CalendarOf(row.CalendarSystem);
+        return new AllDayEvent(
+            row.Name ?? string.Empty,
+            row.Description ?? string.Empty,
+            ParseDate(Required(row.StartDate, row, "start_date"), calendar),
+            ParseDate(Required(row.EndDate, row, "end_date"), calendar)) { Id = row.Id };
+    }
+
     private static string WriteRecurrence(RecurrenceSet set) => string.Join('\n', RecurrenceLineWriter.Write(set));
+
+    private static string[] ReadRecurrence(string lines) => lines.Split('\n');
+
+    private static string Required(string? value, EventRow row, string column) =>
+        value ?? throw new FormatException($"Event '{row.Id}' has no {column}.");
 }

@@ -10,14 +10,18 @@ using Someday.Sync;
 namespace Someday.Desktop;
 
 /// <summary>
-/// Handles external calendar sign-in and event fetching.
-/// Raises EventsLoaded when new events arrive.
+/// Handles external calendar sign-in and event fetching, and keeps the fetched events on disk.
+/// Raises EventsLoaded when events arrive, from disk or from Google.
 /// </summary>
 /// <remarks>
 /// Threading contract same as MainViewModel - UI thread only. See there for more.
 /// </remarks>
 public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
 {
+    // How the Google calendar is identified in the store. Only one account and its primary calendar exist for now.
+    private const string GoogleProvider = "google";
+    private const string PrimaryCalendar = "primary";
+
     private readonly string clientSecretsPath;
     private readonly CancellationTokenSource shutdown = new();
 
@@ -58,7 +62,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     } = string.Empty;
 
     /// <summary>
-    /// Startup path. Tries the token cache and, on a hit, goes straight to loading events.
+    /// Startup path. Tries the token cache and, on a hit, shows the events saved on disk, then fetches fresh ones.
     /// If signed out, does not try to sign in; that should be triggered by user action.
     /// </summary>
     public async Task StartAsync()
@@ -91,7 +95,16 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        await LoadEventsAsync();
+        var saved = store.LoadAll();
+        if (saved.Count > 0)
+        {
+            EventsLoaded?.Invoke(new EventCollection(saved));
+            State = CalendarSyncState.Ready;
+            StatusMessage = string.Empty;
+        }
+
+        // With saved events on screen, refresh them in the background instead of showing the loading screen.
+        await LoadEventsAsync(showLoading: saved.Count == 0);
     }
 
     /// <summary>
@@ -121,18 +134,21 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        await LoadEventsAsync();
+        await LoadEventsAsync(showLoading: true);
     }
 
     /// <summary>
-    /// Fetches the whole calendar, replacing any events loaded before.
+    /// Fetches the whole calendar, saves it, and replaces any events loaded before.
     /// </summary>
-    private async Task LoadEventsAsync()
+    private async Task LoadEventsAsync(bool showLoading)
     {
         if (credential is null) return;
 
-        State = CalendarSyncState.Loading;
-        StatusMessage = "Loading events...";
+        if (showLoading)
+        {
+            State = CalendarSyncState.Loading;
+            StatusMessage = "Loading events...";
+        }
 
         // Cancel previous request, if any exists.
         // ReSharper disable once MethodHasAsyncOverload
@@ -145,8 +161,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         {
             using var client = new GoogleCalendarClient(credential);
             var fetched = await client.FetchCalendarEvents(cancellationToken: fetch.Token).ToListAsync(fetch.Token);
-            events = fetched.Select(e => e.Event).ToList();
-            await Task.Run(() => Save(fetched), fetch.Token);
+            events = await Task.Run(() => Save(fetched), fetch.Token);
             // The fetch may have finished just as a newer one cancelled it
             // Its result is stale either way, so we throw on any cancellation regardless
             fetch.Token.ThrowIfCancellationRequested();
@@ -161,6 +176,13 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             credential = null;
             State = CalendarSyncState.SignedOut;
             StatusMessage = $"Google rejected the saved sign-in ({exception.Error?.Error ?? "unknown"}). Please connect again.";
+            return;
+        }
+        catch (Exception exception) when (State is CalendarSyncState.Ready)
+        {
+            // Saved events are already on screen; keep showing them rather than replacing them with an error.
+            Console.Error.WriteLine($"Could not refresh events:{Environment.NewLine}{exception}");
+            StatusMessage = $"Could not refresh events: {exception.Message}";
             return;
         }
         catch (Exception exception)
@@ -179,10 +201,11 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         StatusMessage = string.Empty;
     }
 
-    private void Save(IReadOnlyList<RemoteEvent> fetched)
+    private IReadOnlyList<IEvent> Save(IReadOnlyList<RemoteEvent> fetched)
     {
-        var calendarId = store.GetOrCreateCalendar("google", account: null, remoteId: "primary");
+        var calendarId = store.GetOrCreateCalendar(GoogleProvider, account: null, remoteId: PrimaryCalendar);
         store.WriteEvents(calendarId, fetched);
+        return store.LoadAll();
     }
 
     private void Fail(string message, Exception? exception = null)
