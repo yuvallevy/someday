@@ -58,7 +58,7 @@ internal static class Schema
         """
     ];
 
-    private static int CurrentVersion => Migrations.Length;
+    internal static int CurrentVersion => Migrations.Length;
 
     /// <summary>
     /// Brings the database up to CurrentVersion, in one transaction.
