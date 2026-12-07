@@ -12,7 +12,7 @@ public sealed class EventStore
 
     private static readonly string[] EventColumns =
     [
-        "id", "series_id", "recurrence_id", "canceled", "kind", "name", "description",
+        "id", "calendar_id", "series_id", "recurrence_id", "canceled", "kind", "name", "description",
         "calendar_system", "start_date", "end_date", "start_local", "start_offset", "start_zone",
         "end_local", "end_offset", "end_zone", "recurrence", "remote_id", "etag"
     ];
@@ -34,7 +34,40 @@ public sealed class EventStore
         Schema.Migrate(connection);
     }
 
-    public void WriteEvents(IEnumerable<RemoteEvent> events)
+    /// <summary>
+    /// Returns the id of the calendar with the given provider identity, creating it if it isn't stored yet.
+    /// </summary>
+    public Guid GetOrCreateCalendar(string provider, string? account, string? remoteId)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+
+        using var select = connection.CreateCommand();
+        select.CommandText =
+            "SELECT id FROM calendars WHERE provider = $provider AND account IS $account AND remote_id IS $remoteId";
+        select.Parameters.AddWithValue("$provider", provider);
+        select.Parameters.AddWithValue("$account", (object?)account ?? DBNull.Value);
+        select.Parameters.AddWithValue("$remoteId", (object?)remoteId ?? DBNull.Value);
+        if (select.ExecuteScalar() is string existing) return Guid.Parse(existing);
+
+        var id = Guid.CreateVersion7();
+        using var insert = connection.CreateCommand();
+        insert.CommandText =
+            "INSERT INTO calendars (id, provider, account, remote_id) VALUES ($id, $provider, $account, $remoteId)";
+        insert.Parameters.AddWithValue("$id", Text(id));
+        insert.Parameters.AddWithValue("$provider", provider);
+        insert.Parameters.AddWithValue("$account", (object?)account ?? DBNull.Value);
+        insert.Parameters.AddWithValue("$remoteId", (object?)remoteId ?? DBNull.Value);
+        insert.ExecuteNonQuery();
+
+        transaction.Commit();
+        return id;
+    }
+
+    /// <summary>
+    /// Replaces every event in the calendar with the given ones, in one transaction.
+    /// </summary>
+    public void WriteEvents(Guid calendarId, IEnumerable<RemoteEvent> events)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -45,7 +78,8 @@ public sealed class EventStore
         using (var select = connection.CreateCommand())
         {
             select.CommandText =
-                "SELECT id, remote_id, series_id, recurrence_id FROM events";
+                "SELECT id, remote_id, series_id, recurrence_id FROM events WHERE calendar_id = $calendarId";
+            select.Parameters.AddWithValue("$calendarId", Text(calendarId));
             using var reader = select.ExecuteReader();
             while (reader.Read())
             {
@@ -68,7 +102,8 @@ public sealed class EventStore
 
         using (var delete = connection.CreateCommand())
         {
-            delete.CommandText = "DELETE FROM events WHERE 1 = 1";
+            delete.CommandText = "DELETE FROM events WHERE calendar_id = $calendarId";
+            delete.Parameters.AddWithValue("$calendarId", Text(calendarId));
             delete.ExecuteNonQuery();
         }
 
@@ -82,7 +117,7 @@ public sealed class EventStore
         foreach (var remoteEvent in events)
         {
             var id = idsByRemoteId.GetValueOrDefault(remoteEvent.RemoteId, remoteEvent.Event.Id);
-            var rows = EventRowMapper.ToRows(remoteEvent, id,
+            var rows = EventRowMapper.ToRows(remoteEvent, id, calendarId,
                 (seriesId, recurrenceId) =>
                     overrideIds.TryGetValue((seriesId, recurrenceId), out var existing) ? existing : null);
             foreach (var row in rows) Insert(insert, row);
@@ -102,7 +137,7 @@ public sealed class EventStore
     {
         object?[] values =
         [
-            Text(row.Id), row.SeriesId is { } seriesId ? Text(seriesId) : null, row.RecurrenceId,
+            Text(row.Id), Text(row.CalendarId), row.SeriesId is { } seriesId ? Text(seriesId) : null, row.RecurrenceId,
             row.Canceled ? 1 : 0, row.Kind, row.Name, row.Description,
             row.CalendarSystem, row.StartDate, row.EndDate, row.StartLocal, row.StartOffset, row.StartZone,
             row.EndLocal, row.EndOffset, row.EndZone, row.Recurrence, row.RemoteId, row.ETag

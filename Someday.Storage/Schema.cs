@@ -11,8 +11,19 @@ internal static class Schema
     private static readonly string[] Migrations =
     [
         """
+        CREATE TABLE calendars (
+            id        TEXT PRIMARY KEY,
+            provider  TEXT NOT NULL,  -- 'local', 'google', ...
+            account   TEXT,           -- The provider account; null for local calendars
+            remote_id TEXT            -- The provider's id for the calendar; null for local calendars
+        );
+        -- A provider calendar is stored once. NULLs are distinct in SQLite unique indexes, hence ifnull.
+        CREATE UNIQUE INDEX calendars_remote ON calendars (provider, ifnull(account, ''), remote_id)
+            WHERE remote_id IS NOT NULL;
+
         CREATE TABLE events (
             id              TEXT PRIMARY KEY,
+            calendar_id     TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
             -- Set on overrides: the series, and the original date of the occurrence replaced
             series_id       TEXT REFERENCES events (id) ON DELETE CASCADE,
             recurrence_id   TEXT,
@@ -39,6 +50,8 @@ internal static class Schema
             etag            TEXT,
             CHECK ((series_id IS NULL) = (recurrence_id IS NULL))
         );
+        CREATE INDEX events_calendar ON events (calendar_id);
+        CREATE UNIQUE INDEX events_remote ON events (calendar_id, remote_id) WHERE remote_id IS NOT NULL;
         CREATE UNIQUE INDEX events_override ON events (series_id, recurrence_id) WHERE series_id IS NOT NULL;
         """
     ];

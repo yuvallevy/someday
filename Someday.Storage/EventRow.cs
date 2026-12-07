@@ -6,6 +6,7 @@ internal sealed record EventRow
     public const string AllDayKind = "all_day";
 
     public required Guid Id { get; init; }
+    public required Guid CalendarId { get; init; }
     public Guid? SeriesId { get; init; }
     public string? RecurrenceId { get; init; }
     public bool Canceled { get; init; }
