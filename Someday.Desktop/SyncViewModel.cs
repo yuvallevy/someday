@@ -28,7 +28,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
     private GoogleCalendarAuth? auth;
     private UserCredential? credential;
 
-    private EventStore store = new(EventStore.DefaultPath);
+    private EventStore? store;  // Null if the database can't be opened
 
     private CancellationTokenSource? currentFetch;
 
@@ -95,7 +95,7 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var saved = store.LoadAll();
+        var saved = await OpenStoreAsync();
         if (saved.Count > 0)
         {
             EventsLoaded?.Invoke(new EventCollection(saved));
@@ -134,7 +134,31 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
+        await OpenStoreAsync();
         await LoadEventsAsync(showLoading: true);
+    }
+
+    /// <summary>
+    /// Opens the event database, if not open yet, and returns the events saved in it.
+    /// </summary>
+    private async Task<IReadOnlyList<IEvent>> OpenStoreAsync()
+    {
+        try
+        {
+            // Off the UI thread: opening may create or migrate the database, and loading reads every event.
+            var (opened, saved) = await Task.Run(() =>
+            {
+                var eventStore = store ?? new EventStore(EventStore.DefaultPath);
+                return (eventStore, eventStore.LoadAll());
+            });
+            store = opened;
+            return saved;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Could not open the event database at '{EventStore.DefaultPath}':{Environment.NewLine}{exception}");
+            return [];
+        }
     }
 
     /// <summary>
@@ -201,8 +225,14 @@ public sealed class SyncViewModel : INotifyPropertyChanged, IDisposable
         StatusMessage = string.Empty;
     }
 
+    /// <summary>
+    /// Replaces the saved Google events with the fetched ones and returns them as stored, with their stable ids.
+    /// Without a database, returns the fetched events as they are.
+    /// </summary>
     private IReadOnlyList<IEvent> Save(IReadOnlyList<RemoteEvent> fetched)
     {
+        if (store is null) return fetched.Select(remote => remote.Event).ToList();
+
         var calendarId = store.GetOrCreateCalendar(GoogleProvider, account: null, remoteId: PrimaryCalendar);
         store.WriteEvents(calendarId, fetched);
         return store.LoadAll();
