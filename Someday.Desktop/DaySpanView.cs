@@ -19,7 +19,7 @@ public sealed class DaySpanView : Panel
     private const int DaysInWeek = 7;
 
     private readonly Collection<DayTitleView> _dayTitles =
-        [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayTitleView())];
+        [.. Enumerable.Range(0, DaysInWeek).Select(i => new DayTitleView { IsFirstDayOfSpan = i == 0 })];
 
     private readonly Collection<DayColumnView> _dayColumns =
         [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayColumnView())];
