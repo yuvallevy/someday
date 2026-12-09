@@ -155,6 +155,19 @@ public class CultureAwareFormatterTest
             new LocalTime(startHour, startMinute), new LocalTime(endHour, endMinute)));
     }
 
+    [Theory]
+    [InlineData("en-US", 2026, 12, 9, "Wed")]
+    [InlineData("fr-CA", 1938, 6, 19, "dim.")]
+    [InlineData("ar-EG", 1974, 5, 23, "الخميس")]
+    [InlineData("he-IL", 1963, 1, 17, "יום ה׳")]
+    public void FormatShortWeekday(string culture, int year, int month, int day, string expected)
+    {
+        UseCulture(culture);
+
+        var date = new LocalDate(year, month, day);
+        Assert.Equal(expected, CultureAwareFormatter.FormatShortWeekday(date));
+    }
+
     private static void UseCulture(string name) =>
         CultureInfo.CurrentCulture = new CultureInfo(name, useUserOverride: false);
 

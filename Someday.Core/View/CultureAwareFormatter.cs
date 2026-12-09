@@ -1,4 +1,5 @@
 using NodaTime;
+using NodaTime.Utility;
 using System.Globalization;
 
 namespace Someday.Core.View;
@@ -67,6 +68,13 @@ public static class CultureAwareFormatter
         var inSameHalfDay = start.Hour / 12 == end.Hour / 12;
         return $"{FormatShortTime(start, omitAmPm: inSameHalfDay)} \u2013 {FormatShortTime(end, omitAmPm: false)}";
     }
+
+    /// <summary>
+    /// Returns the abbreviated weekday name for the given date, e.g. "Sun".
+    /// </summary>
+    public static string FormatShortWeekday(LocalDate date) =>
+        CultureInfo.CurrentCulture.DateTimeFormat
+            .GetAbbreviatedDayName(BclConversions.ToDayOfWeek(date.DayOfWeek));
 
     private static bool Uses24Hour => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');
 }
