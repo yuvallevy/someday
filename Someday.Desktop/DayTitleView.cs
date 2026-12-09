@@ -128,19 +128,25 @@ internal sealed class DayTitleView : Drawable
             graphics.FillPath(TodayFillColor, GraphicsPath.GetRoundRect(pill, pillHeight / 2));
         }
         graphics.DrawText(PrimaryFont, IsToday ? TodayPrimaryColor : PrimaryColor, x, primaryTextTop, dayOfMonth);
-        x += dayOfMonthWidth + ItemGap;
 
         // If this is the first day of the span or the first day of the month, show the month name.
         // We can assume 1 is the first day of the month in all calendars we're dealing with.
         if (!IsFirstDayOfSpan && displayDate.Day != 1) return;
 
+        var monthStr = CalendarMonth.MonthName(displayDate);
+        // Start drawing the text a certain distance from the right based on its width so it's aligned to the right
+        // (normally we could use FormattedTextAlignment.Right to achieve this in a simpler way, but that doesn't work
+        // with FormattedTextTrimming.CharacterEllipsis)
+        x = Math.Max(
+            x + dayOfMonthWidth + ItemGap,
+            Width - RightPadding - graphics.MeasureString(SecondaryFont, monthStr).Width
+        );
         var monthWidth = Width - RightPadding - x;
         if (monthWidth < MinMonthWidth) return;
 
         using var monthBrush = new SolidBrush(SecondaryColor);
         graphics.DrawText(SecondaryFont, monthBrush,
             new RectangleF(x, secondaryTextTop, monthWidth, SecondaryFont.LineHeight),
-            CalendarMonth.MonthName(displayDate), FormattedTextWrapMode.None, FormattedTextAlignment.Right,
-            FormattedTextTrimming.CharacterEllipsis);
+            monthStr, FormattedTextWrapMode.None, FormattedTextAlignment.Left, FormattedTextTrimming.CharacterEllipsis);
     }
 }
