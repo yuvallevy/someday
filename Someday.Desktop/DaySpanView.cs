@@ -49,6 +49,7 @@ public sealed class DaySpanView : Panel
         {
             field = value;
             UpdateDayColumnsWithEvents();
+            UpdateToday();
             ScrollToCurrentTime();
         }
     }
@@ -66,6 +67,7 @@ public sealed class DaySpanView : Panel
                 _dayColumns[i].Date = date;
             }
             UpdateDayColumnsWithEvents();
+            UpdateToday();
         }
     }
 
@@ -100,6 +102,20 @@ public sealed class DaySpanView : Panel
 
         // Defer so the scroll isn't overwritten by the platform's own layout pass.
         Application.Instance.AsyncInvoke(() => _eventsScrollable.ScrollPosition = new Point(0, target));
+    }
+
+    /// <summary>
+    /// Highlights the day title for today's date, if it is in the span.
+    /// </summary>
+    private void UpdateToday()
+    {
+        if (TimeZone is not { } timeZone) return;
+
+        var today = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).Date;
+        foreach (var dayTitle in _dayTitles)
+        {
+            dayTitle.IsToday = dayTitle.Date == today.WithCalendar(dayTitle.Date.Calendar);
+        }
     }
 
     private LocalDate EndDate => StartDate.PlusDays(DaysInWeek - 1);
