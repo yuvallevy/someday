@@ -106,8 +106,9 @@ internal sealed class DayTitleView : Drawable
 
         var displayDate = Calendar?.DisplayDate(Date) ?? Date;
 
+        // Align primary and secondary text almost vertically, with secondary text being a bit closer to the baseline
         var primaryTextTop = (Height - PrimaryFont.LineHeight) / 2;
-        var secondaryTextTop = (Height - SecondaryFont.LineHeight) / 2;
+        var secondaryTextTop = (Height - SecondaryFont.LineHeight) / 2 + 1;
         var x = LeftPadding;
 
         var weekdayStr = CultureAwareFormatter.FormatShortWeekday(Date).ToUpper(CultureInfo.CurrentCulture);
