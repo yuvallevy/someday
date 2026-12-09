@@ -5,15 +5,17 @@ using Someday.Core.View;
 namespace Someday.Desktop;
 
 /// <summary>
-/// A single timed event in a day column, drawn as a rounded card.
+/// A single timed event in a day column, drawn as a rounded card showing the event's name and time.
 /// </summary>
 internal sealed class DaySpanItemView : Drawable
 {
     private static readonly Font TitleFont = new(SystemFont.Bold, 10.0f);
+    private static readonly Font TimeFont = new(SystemFont.Default, 10.0f);
 
     private static readonly Color FillColor = Color.FromArgb(61, 37, 73);
     private static readonly Color BorderColor = Color.FromArgb(85, 58, 99);
     private static readonly Color TitleColor = Color.FromArgb(234, 217, 245);
+    private static readonly Color TimeColor = Color.FromArgb(196, 174, 212);
 
     // Space between the card and the edges of its slot
     private const float HorizontalMargin = 6f;
@@ -41,7 +43,8 @@ internal sealed class DaySpanItemView : Drawable
         var graphics = e.Graphics;
         graphics.AntiAlias = true;
 
-        var card = new RectangleF(HorizontalMargin, VerticalMargin, Width - 2 * HorizontalMargin, Height - 2 * VerticalMargin);
+        var card = new RectangleF(HorizontalMargin, VerticalMargin,
+            Width - 2 * HorizontalMargin, Height - 2 * VerticalMargin);
 
         var outline = GraphicsPath.GetRoundRect(new RectangleF(card.X, card.Y, card.Width - 1, card.Height - 1),
             CornerRadius);
@@ -49,8 +52,17 @@ internal sealed class DaySpanItemView : Drawable
         using var borderPen = new Pen(BorderColor);
         graphics.DrawPath(borderPen, outline);
 
-        using var brush = new SolidBrush(TitleColor);
-        graphics.DrawText(TitleFont, brush, Contract(card, HorizontalPadding, VerticalPadding), Item.Name);
+        var content = Contract(card, HorizontalPadding, VerticalPadding);
+
+        using var titleBrush = new SolidBrush(TitleColor);
+        var titleBounds = new RectangleF(content.X, content.Y, content.Width, TitleFont.LineHeight);
+        graphics.DrawText(TitleFont, titleBrush, titleBounds, Item.Name);
+
+        var timeText = CultureAwareFormatter.FormatTimeRange(Item.StartTime, Item.EndTime);
+        using var timeBrush = new SolidBrush(TimeColor);
+        var timeBounds =
+            new RectangleF(content.X, content.Y + TitleFont.LineHeight, content.Width, TimeFont.LineHeight);
+        graphics.DrawText(TimeFont, timeBrush, timeBounds, timeText);
     }
 
     private static RectangleF Contract(RectangleF rectangleF, float horizontal, float vertical) =>
