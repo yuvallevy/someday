@@ -47,19 +47,4 @@ public static class CalendarMonth
             return PersianMonthsEnglish[monthNumber - 1];
         throw new ArgumentException($"Unsupported calendar system: {calendarSystem}");
     }
-
-    /// <summary>
-    /// A caption for a displayed date range, in the range's calendar, e.g. "October 2026",
-    /// "October – November 2026" or "December 2026 – January 2027".
-    /// </summary>
-    public static string RangeCaption(LocalDate start, LocalDate end)
-    {
-        // Common case: displayed range falls within one month
-        if (start.Month == end.Month && start.Year == end.Year)
-            return $"{MonthName(start)} {start.Year}";
-
-        return start.Year == end.Year
-            ? $"{MonthName(start)} \u2013 {MonthName(end)} {start.Year}"
-            : $"{MonthName(start)} {start.Year} \u2013 {MonthName(end)} {end.Year}";
-    }
 }

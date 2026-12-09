@@ -122,6 +122,6 @@ internal sealed class CalendarHeaderView : Panel
         }
 
         string Caption(CalendarVariant calendar) =>
-            CalendarMonth.RangeCaption(calendar.DisplayDate(start), calendar.DisplayDate(end));
+            CultureAwareFormatter.FormatYearMonthRange(calendar.DisplayDate(start), calendar.DisplayDate(end));
     }
 }
