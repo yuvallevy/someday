@@ -98,11 +98,10 @@ internal sealed class DayTitleView : Drawable
     {
         base.OnPaint(e);
         var graphics = e.Graphics;
-
-        // Crisp 1-pixel line, matching the gridlines in DayColumnGridView
-        graphics.AntiAlias = false;
-        graphics.FillRectangle(SeparatorColor, 0, 0, 1, Height);
         graphics.AntiAlias = true;
+
+        // Matches the gridlines in DayColumnGridlineView
+        graphics.DrawVerticalLine(SeparatorColor, 0, 0, Height);
 
         var displayDate = Calendar?.DisplayDate(Date) ?? Date;
 
@@ -144,9 +143,7 @@ internal sealed class DayTitleView : Drawable
         var monthWidth = Width - RightPadding - x;
         if (monthWidth < MinMonthWidth) return;
 
-        using var monthBrush = new SolidBrush(SecondaryColor);
-        graphics.DrawText(SecondaryFont, monthBrush,
-            new RectangleF(x, secondaryTextTop, monthWidth, SecondaryFont.LineHeight),
-            monthStr, FormattedTextWrapMode.None, FormattedTextAlignment.Left, FormattedTextTrimming.CharacterEllipsis);
+        graphics.DrawSingleLineText(SecondaryFont, SecondaryColor, monthStr,
+            new RectangleF(x, secondaryTextTop, monthWidth, SecondaryFont.LineHeight));
     }
 }

@@ -17,15 +17,12 @@ internal sealed class DayColumnGridlineView : Drawable
         base.OnPaint(e);
         var graphics = e.Graphics;
 
-        // Disable antialiasing so lines are crisp
-        graphics.AntiAlias = false;
-
         for (var hour = 0; hour < DaySpanViewHelpers.HoursInDay; hour++)
         {
             var y = DaySpanViewHelpers.TimeSpanYPosition(new LocalTime(hour, 0));
-            graphics.FillRectangle(LineColor, 0, y, Width, 1);
+            graphics.DrawHorizontalLine(LineColor, 0, y, Width);
         }
 
-        graphics.FillRectangle(LineColor, 0, 0, 1, Height);
+        graphics.DrawVerticalLine(LineColor, 0, 0, Height);
     }
 }

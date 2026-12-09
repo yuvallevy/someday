@@ -48,8 +48,7 @@ internal sealed class DaySpanItemView : Drawable
         var graphics = e.Graphics;
         graphics.AntiAlias = true;
 
-        var card = new RectangleF(HorizontalMargin, VerticalMargin,
-            Width - 2 * HorizontalMargin, Height - 2 * VerticalMargin);
+        var card = new RectangleF(Size).Deflate(HorizontalMargin, VerticalMargin);
         if (card.Width <= 0 || card.Height <= 0) return;
 
         var outline = GraphicsPath.GetRoundRect(new RectangleF(card.X, card.Y, card.Width - 1, card.Height - 1),
@@ -58,7 +57,7 @@ internal sealed class DaySpanItemView : Drawable
         using var borderPen = new Pen(BorderColor);
         graphics.DrawPath(borderPen, outline);
 
-        var content = Contract(card, HorizontalPadding, VerticalPadding);
+        var content = card.Deflate(HorizontalPadding, VerticalPadding);
         if (content.Width <= 0) return;
 
         if (content.Height >= TitleFont.LineHeight + TimeFont.LineHeight)
@@ -76,11 +75,11 @@ internal sealed class DaySpanItemView : Drawable
     /// </summary>
     private void DrawStacked(Graphics graphics, RectangleF content)
     {
-        DrawLine(graphics, TitleFont, TitleColor, Item.Name,
+        graphics.DrawSingleLineText(TitleFont, TitleColor, Item.Name,
             new RectangleF(content.X, content.Y, content.Width, TitleFont.LineHeight));
 
         var timeText = CultureAwareFormatter.FormatTimeRange(Item.EventStartTime.TimeOfDay, Item.EventEndTime.TimeOfDay);
-        DrawLine(graphics, TimeFont, TimeColor, timeText,
+        graphics.DrawSingleLineText(TimeFont, TimeColor, timeText,
             new RectangleF(content.X, content.Y + TitleFont.LineHeight, content.Width, TimeFont.LineHeight));
     }
 
@@ -99,27 +98,9 @@ internal sealed class DaySpanItemView : Drawable
         var lineHeight = Math.Max(TitleFont.LineHeight, TimeFont.LineHeight);
         var centerY = card.Y + (card.Height - lineHeight) / 2;
 
-        DrawLine(graphics, TitleFont, TitleColor, Item.Name,
+        graphics.DrawSingleLineText(TitleFont, TitleColor, Item.Name,
             new RectangleF(content.X, centerY, titleWidth, lineHeight));
-        DrawLine(graphics, TimeFont, TimeColor, timeText,
+        graphics.DrawSingleLineText(TimeFont, TimeColor, timeText,
             new RectangleF(content.X + titleWidth + InlineTimeGap, centerY, timeWidth, lineHeight));
     }
-
-    /// <summary>
-    /// Convenience method to draw a single line of text.
-    /// </summary>
-    private static void DrawLine(Graphics graphics, Font font, Color color, string text, RectangleF bounds)
-    {
-        if (bounds.Width <= 0)
-        {
-            return;
-        }
-
-        using var brush = new SolidBrush(color);
-        graphics.DrawText(font, brush, bounds, text, FormattedTextWrapMode.None, FormattedTextAlignment.Left,
-            FormattedTextTrimming.CharacterEllipsis);
-    }
-
-    private static RectangleF Contract(RectangleF rectangleF, float horizontal, float vertical) =>
-        new(rectangleF.X + horizontal, rectangleF.Y + vertical, rectangleF.Width - 2 * horizontal, rectangleF.Height - 2 * vertical);
 }
