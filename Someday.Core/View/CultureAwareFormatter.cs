@@ -1,4 +1,5 @@
 using NodaTime;
+using System.Globalization;
 
 namespace Someday.Core.View;
 
@@ -18,4 +19,14 @@ public static class CultureAwareFormatter
             ? $"{CalendarMonth.MonthName(start)} \u2013 {CalendarMonth.MonthName(end)} {start.Year}"
             : $"{CalendarMonth.MonthName(start)} {start.Year} \u2013 {CalendarMonth.MonthName(end)} {end.Year}";
     }
+
+    /// <summary>
+    /// Generates a culture-aware short time string representation of a given time to show in the time column.
+    /// The format follows the current culture's settings, omitting minutes where AM/PM is present to save screen space.
+    /// </summary>
+    public static string FormatShortTime(LocalTime time) => time.ToString(
+        Uses24Hour ? "t" : time.Minute == 0 ? "h tt" : "h:mm tt",
+        CultureInfo.CurrentCulture);
+
+    private static bool Uses24Hour => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');
 }

@@ -76,6 +76,43 @@ public class CultureAwareFormatterTest
             calendar.DisplayDate(ummAlQuraFirstOfRamadan.PlusDays(1)));
     }
 
+    [Theory]
+    [InlineData(0, 0, "12 AM")]
+    [InlineData(8, 0, "8 AM")]
+    [InlineData(9, 5, "9:05 AM")]
+    [InlineData(12, 0, "12 PM")]
+    [InlineData(14, 30, "2:30 PM")]
+    public void FormatShortTime_12Hour(int hour, int minute, string expected)
+    {
+        UseCulture("en-US");
+
+        Assert.Equal(expected, CultureAwareFormatter.FormatShortTime(new LocalTime(hour, minute)));
+    }
+
+    [Theory]
+    [InlineData(0, 0, "00:00")]
+    [InlineData(8, 0, "08:00")]
+    [InlineData(9, 5, "09:05")]
+    [InlineData(12, 0, "12:00")]
+    [InlineData(14, 30, "14:30")]
+    public void FormatShortTime_24Hour(int hour, int minute, string expected)
+    {
+        UseCulture("en-GB");
+
+        Assert.Equal(expected, CultureAwareFormatter.FormatShortTime(new LocalTime(hour, minute)));
+    }
+
+    [Fact]
+    public void FormatShortTime_24HourNoLeadingZero()
+    {
+        UseCulture("he-IL");
+
+        Assert.Equal("8:00", CultureAwareFormatter.FormatShortTime(new LocalTime(8, 0)));
+    }
+
+    private static void UseCulture(string name) =>
+        CultureInfo.CurrentCulture = new CultureInfo(name, useUserOverride: false);
+
     private static LocalDate Gregorian(int year, int month, int day) => new(year, month, day, CalendarSystem.Gregorian);
 
     private static LocalDate Hebrew(int year, int month, int day) => new(year, month, day, CalendarSystem.HebrewCivil);

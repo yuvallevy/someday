@@ -2,6 +2,7 @@ using System.Globalization;
 using Eto.Drawing;
 using Eto.Forms;
 using NodaTime;
+using Someday.Core.View;
 
 namespace Someday.Desktop;
 
@@ -22,7 +23,7 @@ internal sealed class TimeColumnView : PixelLayout
             var time = new LocalTime(hour, 0);
             var label = new Label
             {
-                Text = CultureAwareShortTime(time),
+                Text = CultureAwareFormatter.FormatShortTime(time),
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Font = new Font(SystemFont.Bold, 9f),
@@ -34,16 +35,4 @@ internal sealed class TimeColumnView : PixelLayout
             Add(label, 0, y);
         }
     }
-
-    /// <summary>
-    /// Generates a culture-aware short time string representation of a given time to show in the time column.
-    /// The format follows the current culture's settings, omitting minutes where AM/PM is present to save screen space.
-    /// </summary>
-    private static string CultureAwareShortTime(LocalTime time) => time.ToString(
-        CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h')
-            // if using 12-hour time, show the hour and am/pm, no minutes (e.g. "8 AM", "11 PM")
-            ? "h tt"
-            // if using 24-hour time, use the default pattern for this culture
-            : "t",
-        CultureInfo.CurrentCulture);
 }
