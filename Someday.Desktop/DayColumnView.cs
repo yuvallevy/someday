@@ -6,12 +6,21 @@ namespace Someday.Desktop;
 
 internal sealed class DayColumnView : PixelLayout
 {
+    private readonly DayColumnGridlineView _grid = new()
+    {
+        Width = DaySpanViewHelpers.DayColumnBaseWidth,
+        Height = DaySpanViewHelpers.DayColumnHeight
+    };
+
     public DayColumnView()
     {
         // Pin the base width. This will be scaled to fit the available space by TableLayout.
         // If this is not done, this control and its child controls will influence each other's widths in a feedback loop.
         Width = DaySpanViewHelpers.DayColumnBaseWidth;
         Height = DaySpanViewHelpers.DayColumnHeight;
+
+        // Children are drawn in the order they were added, so adding the grid first keeps it behind the event cards.
+        Add(_grid, 0, 0);
     }
 
     public LocalDate Date { get; set; }
@@ -22,7 +31,11 @@ internal sealed class DayColumnView : PixelLayout
         set
         {
             field = value;
-            RemoveAll();
+            // Remove only the event cards, keeping the grid
+            foreach (var oldItemView in Controls.OfType<DaySpanItemView>().ToList())
+            {
+                Remove(oldItemView);
+            }
             foreach (var item in value)
             {
                 var itemView = new DaySpanItemView
@@ -45,9 +58,10 @@ internal sealed class DayColumnView : PixelLayout
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);
+        // `Width` on the right side here is not the pinned base value, but the actual width of the control.
+        _grid.Width = Width;
         foreach (var itemView in Controls.OfType<DaySpanItemView>())
         {
-            // `Width` on the right side here is not the pinned base value, but the actual width of the control.
             itemView.Width = Width;
         }
     }
