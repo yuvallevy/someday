@@ -58,7 +58,7 @@ internal sealed class DaySpanItemView : Drawable
         var titleBounds = new RectangleF(content.X, content.Y, content.Width, TitleFont.LineHeight);
         graphics.DrawText(TitleFont, titleBrush, titleBounds, Item.Name);
 
-        var timeText = CultureAwareFormatter.FormatTimeRange(Item.StartTime, Item.EndTime);
+        var timeText = CultureAwareFormatter.FormatTimeRange(Item.EventStartTime.TimeOfDay, Item.EventEndTime.TimeOfDay);
         using var timeBrush = new SolidBrush(TimeColor);
         var timeBounds =
             new RectangleF(content.X, content.Y + TitleFont.LineHeight, content.Width, TimeFont.LineHeight);

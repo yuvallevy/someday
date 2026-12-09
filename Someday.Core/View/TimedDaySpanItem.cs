@@ -5,7 +5,9 @@ namespace Someday.Core.View;
 public record TimedDaySpanItem(
     string Name,
     string Description,
-    LocalDate Date,
-    LocalTime StartTime,
-    LocalTime EndTime
+    LocalDateTime EventStartTime,
+    LocalDateTime EventEndTime,
+    LocalDate SpanDate,
+    LocalTime SpanStartTime,
+    LocalTime SpanEndTime
 ) : IDaySpanItem;

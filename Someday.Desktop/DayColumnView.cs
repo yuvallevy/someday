@@ -29,9 +29,9 @@ internal sealed class DayColumnView : PixelLayout
                 {
                     Item = item,
                     Width = Width,
-                    Height = DaySpanViewHelpers.TimeSpanHeight(item.StartTime, item.EndTime)
+                    Height = DaySpanViewHelpers.TimeSpanHeight(item.SpanStartTime, item.SpanEndTime)
                 };
-                Add(itemView, 0, DaySpanViewHelpers.TimeSpanYPosition(item.StartTime));
+                Add(itemView, 0, DaySpanViewHelpers.TimeSpanYPosition(item.SpanStartTime));
             }
 
             // Workaround for an Eto bug on GTK3: PixelLayout.Add wraps each child in a container that it never shows,

@@ -31,7 +31,7 @@ public static class CalendarViewContent
                 // Anything that's not a TimedDaySpanItem is already within the current span, so we can just count it.
                 item is not TimedDaySpanItem timedDaySpanItem ||
                 // TimedDaySpanItems can fall outside the current span if they cross midnight, so they require extra logic.
-                timedDaySpanItem.Date >= startDateInclusive && timedDaySpanItem.Date <= endDateInclusive)
+                timedDaySpanItem.SpanDate >= startDateInclusive && timedDaySpanItem.SpanDate <= endDateInclusive)
             .ToList();
     }
 
@@ -51,6 +51,8 @@ public static class CalendarViewContent
 
     private static IEnumerable<IDaySpanItem> ToDaySpanItems(TimedEvent timedEvent, DateTimeZone zone, CalendarSystem calendar)
     {
+        var startTimeLocal = timedEvent.StartTime.WithZone(zone).WithCalendar(calendar).LocalDateTime;
+        var endTimeLocal = timedEvent.EndTime.WithZone(zone).WithCalendar(calendar).LocalDateTime;
         var startDateInView = timedEvent.StartTime.WithZone(zone).WithCalendar(calendar).Date;
         var endDateInView = timedEvent.EndTime.WithZone(zone).WithCalendar(calendar).Date;
         var startTimeInView = timedEvent.StartTime.WithZone(zone).WithCalendar(calendar).TimeOfDay;
@@ -58,14 +60,37 @@ public static class CalendarViewContent
         if (startDateInView == endDateInView)
         {
             // Simple case - event spans a range of times within a single day; only one day span item is needed.
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, startTimeInView, endTimeInView);
+            yield return new TimedDaySpanItem(
+                timedEvent.Name,
+                timedEvent.Description,
+                startTimeLocal,
+                endTimeLocal,
+                startDateInView,
+                startTimeInView,
+                endTimeInView);
         }
         else if (startDateInView.PlusDays(1) == endDateInView)
         {
             // Event spans a range of times that crosses midnight in the current view.
             // Two day span items are needed: one for the first day, and one for the second day.
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, startDateInView, startTimeInView, LocalTime.MaxValue);
-            yield return new TimedDaySpanItem(timedEvent.Name, timedEvent.Description, endDateInView, LocalTime.MinValue, endTimeInView);
+            yield return new TimedDaySpanItem(
+                timedEvent.Name,
+                timedEvent.Description,
+                startTimeLocal,
+                endTimeLocal,
+                startDateInView,
+                startTimeInView,
+                LocalTime.MaxValue
+            );
+            yield return new TimedDaySpanItem(
+                timedEvent.Name,
+                timedEvent.Description,
+                startTimeLocal,
+                endTimeLocal,
+                endDateInView,
+                LocalTime.MinValue,
+                endTimeInView
+            );
         }
         else
         {

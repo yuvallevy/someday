@@ -116,7 +116,7 @@ public sealed class DaySpanView : Panel
         var filteredEvents = TimedDaySpanItems(events, StartDate, EndDate, timeZone);
         var timedItemsGroupedByDate = filteredEvents
             .OfType<TimedDaySpanItem>()
-            .GroupBy(item => item.Date);
+            .GroupBy(item => item.SpanDate);
         foreach (var group in timedItemsGroupedByDate)
         {
             var date = group.Key;
