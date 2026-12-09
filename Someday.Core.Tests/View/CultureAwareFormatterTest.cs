@@ -110,6 +110,51 @@ public class CultureAwareFormatterTest
         Assert.Equal("8:00", CultureAwareFormatter.FormatShortTime(new LocalTime(8, 0)));
     }
 
+    [Theory]
+    [InlineData("fr-CA", "08 h 00", "14 h 30")]
+    [InlineData("hsb-DE", "8:00 hodź.", "14:30 hodź.")]
+    public void Format_24HourWithLiteralH(string culture, string expectedStart, string expectedEnd)
+    {
+        UseCulture(culture);
+        var start = new LocalTime(8, 0);
+        var end = new LocalTime(14, 30);
+
+        Assert.Equal(expectedStart, CultureAwareFormatter.FormatShortTime(start));
+        Assert.Equal(expectedEnd, CultureAwareFormatter.FormatShortTime(end));
+        Assert.Equal($"{expectedStart} – {expectedEnd}", CultureAwareFormatter.FormatTimeRange(start, end));
+    }
+
+    [Theory]
+    // Both times in the same half of the day: AM/PM shown only once
+    [InlineData(9, 15, 10, 45, "9:15 – 10:45 AM")]
+    [InlineData(14, 30, 18, 0, "2:30 – 6 PM")]
+    [InlineData(0, 0, 11, 59, "12 – 11:59 AM")]
+    [InlineData(12, 0, 13, 0, "12 – 1 PM")]
+    // Different halves of the day: AM/PM is shown separately for each time
+    [InlineData(8, 0, 17, 0, "8 AM – 5 PM")]
+    [InlineData(11, 30, 12, 0, "11:30 AM – 12 PM")]
+    [InlineData(22, 0, 0, 0, "10 PM – 12 AM")]
+    public void FormatTimeRange_12Hour(int startHour, int startMinute, int endHour, int endMinute, string expected)
+    {
+        UseCulture("en-US");
+
+        Assert.Equal(expected, CultureAwareFormatter.FormatTimeRange(
+            new LocalTime(startHour, startMinute), new LocalTime(endHour, endMinute)));
+    }
+
+    [Theory]
+    [InlineData(9, 15, 10, 45, "09:15 – 10:45")]
+    [InlineData(14, 30, 18, 0, "14:30 – 18:00")]
+    [InlineData(8, 0, 17, 0, "08:00 – 17:00")]
+    [InlineData(22, 0, 0, 0, "22:00 – 00:00")]
+    public void FormatTimeRange_24Hour(int startHour, int startMinute, int endHour, int endMinute, string expected)
+    {
+        UseCulture("en-GB");
+
+        Assert.Equal(expected, CultureAwareFormatter.FormatTimeRange(
+            new LocalTime(startHour, startMinute), new LocalTime(endHour, endMinute)));
+    }
+
     private static void UseCulture(string name) =>
         CultureInfo.CurrentCulture = new CultureInfo(name, useUserOverride: false);
 
