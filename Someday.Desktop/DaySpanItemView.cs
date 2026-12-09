@@ -4,11 +4,26 @@ using Someday.Core.View;
 
 namespace Someday.Desktop;
 
+/// <summary>
+/// A single timed event in a day column, drawn as a rounded card.
+/// </summary>
 internal sealed class DaySpanItemView : Drawable
 {
-    private readonly Font _titleFont = new(SystemFont.Bold, 10.0f);
-    private const float HorizontalPadding = 5.5f;
-    private const float VerticalPadding = 2.5f;
+    private static readonly Font TitleFont = new(SystemFont.Bold, 10.0f);
+
+    private static readonly Color FillColor = Color.FromArgb(61, 37, 73);
+    private static readonly Color BorderColor = Color.FromArgb(85, 58, 99);
+    private static readonly Color TitleColor = Color.FromArgb(234, 217, 245);
+
+    // Space between the card and the edges of its slot
+    private const float HorizontalMargin = 6f;
+    private const float VerticalMargin = 2f;
+
+    // Space between the card's border and its text
+    private const float HorizontalPadding = 10f;
+    private const float VerticalPadding = 6f;
+
+    private const float CornerRadius = 6f;
 
     public required TimedDaySpanItem Item
     {
@@ -24,9 +39,20 @@ internal sealed class DaySpanItemView : Drawable
     {
         base.OnPaint(e);
         var graphics = e.Graphics;
-        graphics.FillRectangle(Brushes.Green, new RectangleF(0, 0, Width, Height));
-        graphics.DrawText(_titleFont, Brushes.White,
-            new RectangleF(HorizontalPadding, VerticalPadding, Width - 2 * HorizontalPadding,
-                Height - 2 * VerticalPadding), Item.Name);
+        graphics.AntiAlias = true;
+
+        var card = new RectangleF(HorizontalMargin, VerticalMargin, Width - 2 * HorizontalMargin, Height - 2 * VerticalMargin);
+
+        var outline = GraphicsPath.GetRoundRect(new RectangleF(card.X, card.Y, card.Width - 1, card.Height - 1),
+            CornerRadius);
+        graphics.FillPath(FillColor, outline);
+        using var borderPen = new Pen(BorderColor);
+        graphics.DrawPath(borderPen, outline);
+
+        using var brush = new SolidBrush(TitleColor);
+        graphics.DrawText(TitleFont, brush, Contract(card, HorizontalPadding, VerticalPadding), Item.Name);
     }
+
+    private static RectangleF Contract(RectangleF rectangleF, float horizontal, float vertical) =>
+        new(rectangleF.X + horizontal, rectangleF.Y + vertical, rectangleF.Width - 2 * horizontal, rectangleF.Height - 2 * vertical);
 }
