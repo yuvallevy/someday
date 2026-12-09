@@ -15,14 +15,14 @@ internal sealed class DayTitleView : Drawable
 {
     private const int TitleHeight = 48;
 
-    private static readonly Font SecondaryFont = new(SystemFont.Bold, 11f);
     private static readonly Font PrimaryFont = new(SystemFont.Bold, 16f);
+    private static readonly Font SecondaryFont = new(SystemFont.Bold, 11f);
 
-    private static readonly Color DayOfMonthColor = SystemColors.ControlText;
-    private static readonly Color SecondaryColor = new(DayOfMonthColor.R, DayOfMonthColor.G, DayOfMonthColor.B, 0.6f);
+    private static readonly Color PrimaryColor = SystemColors.ControlText;
+    private static readonly Color SecondaryColor = new(PrimaryColor.R, PrimaryColor.G, PrimaryColor.B, 0.6f);
     private static readonly Color TodayAccentColor = Color.FromArgb(110, 160, 235);
     private static readonly Color TodayFillColor = Color.FromArgb(43, 106, 200);
-    private static readonly Color TodayDayOfMonthColor = Colors.White;
+    private static readonly Color TodayPrimaryColor = Colors.White;
 
     private const float LeftPadding = 12f;
     private const float RightPadding = 8f;
@@ -118,7 +118,7 @@ internal sealed class DayTitleView : Drawable
                 pillWidth, pillHeight);
             graphics.FillPath(TodayFillColor, GraphicsPath.GetRoundRect(pill, pillHeight / 2));
         }
-        graphics.DrawText(PrimaryFont, IsToday ? TodayDayOfMonthColor : DayOfMonthColor, x, primaryTextTop, dayOfMonth);
+        graphics.DrawText(PrimaryFont, IsToday ? TodayPrimaryColor : PrimaryColor, x, primaryTextTop, dayOfMonth);
         x += dayOfMonthWidth + ItemGap;
 
         // If this is the first day of the span or the first day of the month, show the month name.
