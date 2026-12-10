@@ -27,9 +27,6 @@ internal sealed class DayTitleView : Drawable
     private const float LeftPadding = 12f;
     private const float RightPadding = 8f;
 
-    // Same as the day column gridlines, so the separator continues up through the header
-    private static readonly Color SeparatorColor = Color.FromArgb(128, 128, 128, 64);
-
     // Space between the weekday, the day-of-month number and the month name
     private const float ItemGap = 16f;
 
@@ -100,8 +97,8 @@ internal sealed class DayTitleView : Drawable
         var graphics = e.Graphics;
         graphics.AntiAlias = true;
 
-        // Matches the gridlines in DayColumnGridlineView
-        graphics.DrawVerticalLine(SeparatorColor, 0, 0, Height);
+        // Same color as the day column gridlines, so the separator continues up through the header
+        graphics.DrawVerticalLine(DaySpanViewHelpers.GridlineColor, 0, 0, Height);
 
         var displayDate = Calendar?.DisplayDate(Date) ?? Date;
 

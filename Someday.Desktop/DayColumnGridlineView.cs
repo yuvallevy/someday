@@ -10,8 +10,6 @@ namespace Someday.Desktop;
 /// </summary>
 internal sealed class DayColumnGridlineView : Drawable
 {
-    private static readonly Color LineColor = Color.FromArgb(128, 128, 128, 64);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -20,9 +18,9 @@ internal sealed class DayColumnGridlineView : Drawable
         for (var hour = 0; hour < DaySpanViewHelpers.HoursInDay; hour++)
         {
             var y = DaySpanViewHelpers.TimeSpanYPosition(new LocalTime(hour, 0));
-            graphics.DrawHorizontalLine(LineColor, 0, y, Width);
+            graphics.DrawHorizontalLine(DaySpanViewHelpers.GridlineColor, 0, y, Width);
         }
 
-        graphics.DrawVerticalLine(LineColor, 0, 0, Height);
+        graphics.DrawVerticalLine(DaySpanViewHelpers.GridlineColor, 0, 0, Height);
     }
 }

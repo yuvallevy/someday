@@ -1,3 +1,4 @@
+using Eto.Drawing;
 using NodaTime;
 
 namespace Someday.Desktop;
@@ -22,6 +23,9 @@ internal static class DaySpanViewHelpers
     public const int HoursInDay = 24;
 
     public const int DayColumnHeight = DaySpanItemHourHeight * HoursInDay;
+
+    // Color of the separators between days and between hours
+    public static readonly Color GridlineColor = Color.FromArgb(128, 128, 128, 64);
 
     public static int TimeSpanYPosition(LocalTime startTime)
     {
