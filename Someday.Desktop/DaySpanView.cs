@@ -27,6 +27,11 @@ public sealed class DaySpanView : Panel
     private readonly Scrollable _eventsScrollable;
 
     /// <summary>
+    /// Ticks once a minute, on the minute, to keep the today highlight and current time line up to date.
+    /// </summary>
+    private readonly UITimer _clockTimer = new();
+
+    /// <summary>
     /// Flag indicating whether the current time has been scrolled into view.
     /// We only want to do that once, so this is here to keep track.
     /// </summary>
@@ -49,7 +54,7 @@ public sealed class DaySpanView : Panel
         {
             field = value;
             UpdateDayColumnsWithEvents();
-            UpdateToday();
+            UpdateCurrentTime();
             ScrollToCurrentTime();
         }
     }
@@ -67,7 +72,7 @@ public sealed class DaySpanView : Panel
                 _dayColumns[i].Date = date;
             }
             UpdateDayColumnsWithEvents();
-            UpdateToday();
+            UpdateCurrentTime();
         }
     }
 
@@ -105,17 +110,56 @@ public sealed class DaySpanView : Panel
     }
 
     /// <summary>
-    /// Highlights the day title for today's date, if it is in the span.
+    /// Highlights the day title for today's date and shows the current time line in today's column,
+    /// if today is in the span.
     /// </summary>
-    private void UpdateToday()
+    private void UpdateCurrentTime()
     {
         if (TimeZone is not { } timeZone) return;
 
-        var today = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).Date;
+        var now = SystemClock.Instance.GetCurrentInstant().InZone(timeZone).LocalDateTime;
         foreach (var dayTitle in _dayTitles)
         {
-            dayTitle.IsToday = dayTitle.Date == today.WithCalendar(dayTitle.Date.Calendar);
+            dayTitle.IsToday = dayTitle.Date == now.Date.WithCalendar(dayTitle.Date.Calendar);
         }
+        foreach (var dayColumn in _dayColumns)
+        {
+            dayColumn.CurrentTime = dayColumn.Date == now.Date.WithCalendar(dayColumn.Date.Calendar)
+                ? now.TimeOfDay
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// Sets the clock timer to fire just after the next minute starts, which is the smallest change in time the
+    /// current time line can show.
+    /// </summary>
+    private void ScheduleClockTick()
+    {
+        var millisecondsIntoMinute = SystemClock.Instance.GetCurrentInstant().ToUnixTimeMilliseconds() % 60_000;
+        // A little past the minute, so an early tick doesn't land at the end of the previous minute
+        _clockTimer.Interval = (60_000 - millisecondsIntoMinute + 50) / 1000.0;
+        _clockTimer.Start();
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // The time may have moved on while this view was not shown
+        UpdateCurrentTime();
+        ScheduleClockTick();
+    }
+
+    protected override void OnUnLoad(EventArgs e)
+    {
+        base.OnUnLoad(e);
+        _clockTimer.Stop();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _clockTimer.Dispose();
+        base.Dispose(disposing);
     }
 
     private LocalDate EndDate => StartDate.PlusDays(DaysInWeek - 1);
@@ -175,6 +219,14 @@ public sealed class DaySpanView : Panel
         };
         // The viewport height is only known once layout has run, so wait for the first real size.
         _eventsScrollable.SizeChanged += (_, _) => ScrollToCurrentTime();
+
+        _clockTimer.Elapsed += (_, _) =>
+        {
+            // Each tick's interval is different (time left until the next minute), so restart rather than repeat
+            _clockTimer.Stop();
+            UpdateCurrentTime();
+            ScheduleClockTick();
+        };
 
         var mainLayout = new TableLayout
         {

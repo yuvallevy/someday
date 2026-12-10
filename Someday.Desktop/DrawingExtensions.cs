@@ -22,16 +22,36 @@ internal static class DrawingExtensions
         }
 
         /// <summary>
-        /// Draws a crisp 1-pixel horizontal line starting at (x, y) and extending right by the given width.
+        /// Draws a horizontal line with the given thickness starting at (x, y) and extending right by the given length.
+        /// If thickness is 1, the line is drawn with a single pixel.
         /// </summary>
-        public void DrawHorizontalLine(Color color, float x, float y, float width) =>
-            FillWithoutAntiAlias(graphics, color, new RectangleF(x, y, width, 1));
+        public void DrawHorizontalLine(Color color, float x, float y, float length, float thickness = 1)
+        {
+            if (thickness > 1)
+            {
+                graphics.FillRectangle(color, new RectangleF(x, y - thickness / 2, length, thickness / 2));
+            }
+            else
+            {
+                FillWithoutAntiAlias(graphics, color, new RectangleF(x, y, length, 1));
+            }
+        }
 
         /// <summary>
-        /// Draws a crisp 1-pixel vertical line starting at (x, y) and extending down by the given height.
+        /// Draws a vertical line with the given thickness starting at (x, y) and extending down by the given length.
+        /// If thickness is 1, the line is drawn with a single pixel.
         /// </summary>
-        public void DrawVerticalLine(Color color, float x, float y, float height) =>
-            FillWithoutAntiAlias(graphics, color, new RectangleF(x, y, 1, height));
+        public void DrawVerticalLine(Color color, float x, float y, float length, float thickness = 1)
+        {
+            if (thickness > 1)
+            {
+                graphics.FillRectangle(color, new RectangleF(x - thickness / 2, y, thickness / 2, length));
+            }
+            else
+            {
+                FillWithoutAntiAlias(graphics, color, new RectangleF(x, y, 1, length));
+            }
+        }
     }
 
     extension(RectangleF rectangle)
