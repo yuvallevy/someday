@@ -21,6 +21,9 @@ public sealed class DaySpanView : Panel
     private readonly Collection<DayTitleView> _dayTitles =
         [.. Enumerable.Range(0, DaysInWeek).Select(i => new DayTitleView { IsFirstDayOfSpan = i == 0 })];
 
+    private readonly Collection<AllDayCellView> _allDayCells =
+        [.. Enumerable.Range(0, DaysInWeek).Select(_ => new AllDayCellView())];
+
     private readonly Collection<DayColumnView> _dayColumns =
         [.. Enumerable.Range(0, DaysInWeek).Select(_ => new DayColumnView())];
 
@@ -43,7 +46,7 @@ public sealed class DaySpanView : Panel
         set
         {
             field = value;
-            UpdateDayColumnsWithEvents();
+            UpdateDayCellsWithEvents();
         }
     }
 
@@ -53,7 +56,7 @@ public sealed class DaySpanView : Panel
         set
         {
             field = value;
-            UpdateDayColumnsWithEvents();
+            UpdateDayCellsWithEvents();
             UpdateCurrentTime();
             ScrollToCurrentTime();
         }
@@ -69,9 +72,10 @@ public sealed class DaySpanView : Panel
             {
                 var date = field.PlusDays(i);
                 _dayTitles[i].Date = date;
+                _allDayCells[i].Date = date;
                 _dayColumns[i].Date = date;
             }
-            UpdateDayColumnsWithEvents();
+            UpdateDayCellsWithEvents();
             UpdateCurrentTime();
         }
     }
@@ -164,51 +168,76 @@ public sealed class DaySpanView : Panel
 
     private LocalDate EndDate => StartDate.PlusDays(DaysInWeek - 1);
 
-    private void UpdateDayColumnsWithEvents()
+    /// <summary>
+    /// Fills the all-day cells and day columns with the events that fall on their dates.
+    /// </summary>
+    private void UpdateDayCellsWithEvents()
     {
         // If this method is called before all essential properties are set, return immediately without doing anything
         if (Events is not { } events || TimeZone is not { } timeZone) return;
 
+        // Timed events spanning more than two days come back as all-day items, to be shown in the all-day row
+        var timedItems = TimedDaySpanItems(events, StartDate, EndDate, timeZone);
+
         foreach (var dayColumn in _dayColumns)
         {
-            dayColumn.Items = [];
+            dayColumn.Items = timedItems
+                .OfType<TimedDaySpanItem>()
+                .Where(item => item.SpanDate == dayColumn.Date)
+                .ToList();
         }
-        var filteredEvents = TimedDaySpanItems(events, StartDate, EndDate, timeZone);
-        var timedItemsGroupedByDate = filteredEvents
-            .OfType<TimedDaySpanItem>()
-            .GroupBy(item => item.SpanDate);
-        foreach (var group in timedItemsGroupedByDate)
+
+        var allDayItems = AllDayDaySpanItems(events, StartDate, EndDate, timeZone)
+            .Concat(timedItems.OfType<AllDayDaySpanItem>())
+            .OrderBy(item => item.StartDate)
+            .ToList();
+
+        // TODO: Draw multi-day all-day events as a single bar spanning their days instead of one card per day.
+        foreach (var allDayCell in _allDayCells)
         {
-            var date = group.Key;
-            var dayColumn = _dayColumns.FirstOrDefault(dc => dc.Date == date);
-            dayColumn?.Items = group.ToList();
+            allDayCell.Items = allDayItems
+                .Where(item => item.StartDate <= allDayCell.Date && allDayCell.Date <= item.EndDate)
+                .ToList();
         }
+
+        // Give every cell the same height, so the row is as tall as its busiest day
+        var allDayRowHeight = DaySpanViewHelpers.AllDayRowHeight(_allDayCells.Max(cell => cell.Items.Count));
+        foreach (var allDayCell in _allDayCells)
+        {
+            allDayCell.Height = allDayRowHeight;
+        }
+    }
+
+    /// <summary>
+    /// Lays out a row of the view: a fixed-width leading control lined up with the time column, followed by one
+    /// control per day, which share the remaining width equally.
+    /// </summary>
+    private static TableLayout DayRow(Control leading, IEnumerable<Control> dayCells)
+    {
+        var cells = dayCells.ToList();
+        var row = TableLayout.Horizontal(
+            cells.Count + 1,
+            [
+                new TableCell(leading),  // no scaleWidth so it doesn't grow with the day cells
+                // Use scaleWidth so the width given in each day cell acts only as a base width to be scaled proportionally.
+                .. cells.Select(cell => new TableCell(cell, scaleWidth: true))
+            ]
+        );
+        row.Spacing = new Size(0, 0);
+        return row;
     }
 
     public DaySpanView()
     {
-        // Empty spacer with the same fixed width as the time column, so day titles line up with day columns
-        var headerSpacer = new Panel { Width = DaySpanViewHelpers.TimeColumnWidth };
-        var headerRow = TableLayout.Horizontal(
-            _dayTitles.Count + 1,
-            [
-                new TableCell(headerSpacer),
-                // Use scaleWidth so the width given in DayTitle acts only as a base width to be scaled proportionally.
-                .. _dayTitles.Select(dayTitle => new TableCell(dayTitle, scaleWidth: true))
-            ]
-        );
-        headerRow.Spacing = new Size(0, 0);
+        // Empty spacers with the same fixed width as the time column, so the day titles and all-day cells line up
+        // with the day columns
+        var headerRow = DayRow(new Panel { Width = DaySpanViewHelpers.TimeColumnWidth }, _dayTitles);
+        var allDayRow = DayRow(new Panel { Width = DaySpanViewHelpers.TimeColumnWidth }, _allDayCells);
 
-        // Everything in the events row should be scrollable at once (time column and all days),
-        // which is more easily achievable with 2 TableLayouts of 1 row each as opposed to one 2x2 table
-        var eventsRow = TableLayout.Horizontal(
-            _dayColumns.Count + 1,
-            [
-                new TableCell(new TimeColumnView()),  // no scaleWidth so it doesn't grow with the other columns
-                .. _dayColumns.Select(dayColumn => new TableCell(dayColumn, scaleWidth: true))
-            ]
-        );
-        eventsRow.Spacing = new Size(0, 0);
+        // Everything in the events row should be scrollable at once (time column and all days), while the header and
+        // all-day rows stay in place above it. This is more easily achievable with a separate TableLayout for each row
+        // as opposed to a single table.
+        var eventsRow = DayRow(new TimeColumnView(), _dayColumns);
 
         _eventsScrollable = new Scrollable
         {
@@ -233,6 +262,7 @@ public sealed class DaySpanView : Panel
             Rows =
             {
                 headerRow,
+                allDayRow,
                 _eventsScrollable
             }
         };

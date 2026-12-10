@@ -1,5 +1,4 @@
 using Eto.Drawing;
-using Eto.Forms;
 using Someday.Core.View;
 
 namespace Someday.Desktop;
@@ -9,57 +8,13 @@ namespace Someday.Desktop;
 /// Tall cards show the name with the start and end times on the line below it.
 /// Cards too short for two lines show the name and start time side by side.
 /// </summary>
-internal sealed class DaySpanItemView : Drawable
+internal sealed class TimedEventCardView : EventCardView<TimedDaySpanItem>
 {
-    private static readonly Font TitleFont = new(SystemFont.Bold, 10.0f);
-    private static readonly Font TimeFont = new(SystemFont.Default, 10.0f);
-
-    private static readonly Color FillColor = Color.FromArgb(61, 37, 73);
-    private static readonly Color BorderColor = Color.FromArgb(85, 58, 99);
-    private static readonly Color TitleColor = Color.FromArgb(234, 217, 245);
-    private static readonly Color TimeColor = Color.FromArgb(196, 174, 212);
-
-    // Space between the card and the edges of its slot
-    private const float HorizontalMargin = 6f;
-    private const float VerticalMargin = 2f;
-
-    // Space between the card's border and its text
-    private const float HorizontalPadding = 10f;
-    private const float VerticalPadding = 6f;
-
     // Space between the name and the start time in the single-line layout
     private const float InlineTimeGap = 8f;
 
-    private const float CornerRadius = 6f;
-
-    public required TimedDaySpanItem Item
+    protected override void DrawContent(Graphics graphics, RectangleF card, RectangleF content)
     {
-        get;
-        set
-        {
-            field = value;
-            Invalidate();
-        }
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        var graphics = e.Graphics;
-        graphics.AntiAlias = true;
-
-        var card = new RectangleF(Size).Deflate(HorizontalMargin, VerticalMargin);
-        if (card.Width <= 0 || card.Height <= 0) return;
-
-        var outline = GraphicsPath.GetRoundRect(new RectangleF(card.X, card.Y, card.Width - 1, card.Height - 1),
-            CornerRadius);
-        graphics.FillPath(FillColor, outline);
-        using var borderPen = new Pen(BorderColor);
-        graphics.DrawPath(borderPen, outline);
-
-        var content = card.Deflate(HorizontalPadding, VerticalPadding);
-        if (content.Width <= 0) return;
-
         if (content.Height >= TitleFont.LineHeight + TimeFont.LineHeight)
         {
             DrawStacked(graphics, content);
@@ -96,11 +51,11 @@ internal sealed class DaySpanItemView : Drawable
             Math.Max(0, content.Width - InlineTimeGap - timeWidth));
 
         var lineHeight = Math.Max(TitleFont.LineHeight, TimeFont.LineHeight);
-        var centerY = card.Y + (card.Height - lineHeight) / 2;
+        var top = CenteredTop(card, lineHeight);
 
         graphics.DrawSingleLineText(TitleFont, TitleColor, Item.Name,
-            new RectangleF(content.X, centerY, titleWidth, lineHeight));
+            new RectangleF(content.X, top, titleWidth, lineHeight));
         graphics.DrawSingleLineText(TimeFont, TimeColor, timeText,
-            new RectangleF(content.X + titleWidth + InlineTimeGap, centerY, timeWidth, lineHeight));
+            new RectangleF(content.X + titleWidth + InlineTimeGap, top, timeWidth, lineHeight));
     }
 }

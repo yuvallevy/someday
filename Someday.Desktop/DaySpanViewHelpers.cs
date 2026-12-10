@@ -24,8 +24,17 @@ internal static class DaySpanViewHelpers
 
     public const int DayColumnHeight = DaySpanItemHourHeight * HoursInDay;
 
+    // Vertical space taken by each all-day event card, including the card's margins
+    public const int AllDayCardSlotHeight = 28;
+
     // Color of the separators between days and between hours
     public static readonly Color GridlineColor = Color.FromArgb(128, 128, 128, 64);
+
+    /// <summary>
+    /// Height of the all-day row, given the largest number of all-day items on any single day in it.
+    /// Always leaves room for at least one item, so the row keeps a steady height when moving between empty weeks.
+    /// </summary>
+    public static int AllDayRowHeight(int maxItemsPerDay) => Math.Max(1, maxItemsPerDay) * AllDayCardSlotHeight;
 
     public static int TimeSpanYPosition(LocalTime startTime)
     {
