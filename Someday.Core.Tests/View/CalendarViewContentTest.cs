@@ -256,4 +256,40 @@ public class CalendarViewContentTest
                 .Select(evt => evt.Name).ToList()
         );
     }
+
+    [Fact]
+    public void AllDayDaySpanItems_EventStartingBeforeAndEndingAfterSpan_IsIncluded()
+    {
+        var vacation = new AllDayEvent(
+            "Vacation",
+            "",
+            new LocalDate(2026, 9, 1, CalendarSystem.Gregorian),
+            new LocalDate(2026, 9, 30, CalendarSystem.Gregorian)
+        );
+
+        var items = CalendarViewContent.AllDayDaySpanItems(new EventCollection([vacation]),
+            _startDateGregorian, _endDateGregorian, EasternTime);
+
+        var item = Assert.Single(items);
+        Assert.Equal("Vacation", item.Name);
+        Assert.Equal(new LocalDate(2026, 9, 1, CalendarSystem.Gregorian), item.StartDate);
+        Assert.Equal(new LocalDate(2026, 9, 30, CalendarSystem.Gregorian), item.EndDate);
+    }
+
+    [Fact]
+    public void TimedDaySpanItems_EventStartingBeforeAndEndingAfterSpan_IsIncludedAsAllDayItem()
+    {
+        var conference = new TimedEvent(
+            "Conference",
+            "",
+            new LocalDateTime(2026, 9, 10, 9, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime),
+            new LocalDateTime(2026, 9, 22, 17, 0, CalendarSystem.Gregorian).InZoneLeniently(EasternTime)
+        );
+
+        var items = CalendarViewContent.TimedDaySpanItems(new EventCollection([conference]),
+            _startDateGregorian, _endDateGregorian, EasternTime);
+
+        var item = Assert.IsType<AllDayDaySpanItem>(Assert.Single(items));
+        Assert.Equal("Conference", item.Name);
+    }
 }

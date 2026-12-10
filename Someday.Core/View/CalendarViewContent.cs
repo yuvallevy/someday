@@ -135,8 +135,8 @@ public static class CalendarViewContent
             throw new ArgumentException("Unknown event type.");
         }
 
-        // If the event starts OR ends within the span, show it.
-        return eventStartDateAsDisplayed >= startDateInclusive && eventStartDateAsDisplayed <= endDateInclusive
-            || eventEndDateAsDisplayed >= startDateInclusive && eventEndDateAsDisplayed <= endDateInclusive;
+        // Show the event if it overlaps the span at all. This includes events that start before the span and end after
+        // it, which neither start nor end within it.
+        return eventStartDateAsDisplayed <= endDateInclusive && eventEndDateAsDisplayed >= startDateInclusive;
     }
 }
