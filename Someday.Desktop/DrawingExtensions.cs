@@ -29,7 +29,7 @@ internal static class DrawingExtensions
         {
             if (thickness > 1)
             {
-                graphics.FillRectangle(color, new RectangleF(x, y - thickness / 2, length, thickness / 2));
+                graphics.FillRectangle(color, new RectangleF(x, y - thickness / 2, length, thickness));
             }
             else
             {
@@ -45,7 +45,7 @@ internal static class DrawingExtensions
         {
             if (thickness > 1)
             {
-                graphics.FillRectangle(color, new RectangleF(x - thickness / 2, y, thickness / 2, length));
+                graphics.FillRectangle(color, new RectangleF(x - thickness / 2, y, thickness, length));
             }
             else
             {
